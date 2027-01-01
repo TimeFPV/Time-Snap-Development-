@@ -34,6 +34,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 | sim.js | All the rules: movement, weapons, bullets, snaps, gadgets, power-ups, modes, bots. No drawing, so it runs in Node |
 | weapons.js | Weapon models, split into body, magazine and spinning part |
 | art.js | Robot body, arms, animated faces, robot paint, city drawing, sky, ink and manga page shader |
+| look.js | The switchable graphics: Low/Medium/High presets, robots drawn in merged batches, contact shadows, lamp glow, frame rate label |
 | fx.js | Debris physics: rubble, shell casings, magazines, robot parts, smoke, bullet holes |
 | game.js | Camera, sound, controls, title screen, menus, HUD |
 
