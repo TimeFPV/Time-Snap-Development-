@@ -8,11 +8,14 @@ This folder continues a project that started in a Claude chat. **Read HANDOFF.md
 - Give finished work, not fragments. Say honestly what was and wasn't tested.
 - Before saying something can't be done, test it or look for an existing solution. A failed command is a mistake to fix, not a limit.
 - When he asks a question, answer it before starting more work.
+- Say what you plan to build and wait for an okay before building it, every time.
 
 ## Rules that are locked. Don't change them without asking
 - Only the bullets time travel. No body swapping, no rewinding players, no round restarts.
 - Nothing freezes during a snap. Hanging bullets are allowed only inside a specific gadget.
-- Every robot uses the same tall base body (art/robot): cream armor, black screen face, amber eyes, clock on the chest, one antenna on the robot's own left, five-digit hands. Color, pattern, eyes, antenna tip and expression can be customized.
+- Every robot uses the same tall base body (art/robot): cream armor, black screen face, amber eyes, clock on the chest, five-digit hands. Color, pattern, eyes, expression, antennas (single left is the default, or center, twin, offset twin) and antenna tips can be customized.
+- Head, chest, arm and leg shells may be swapped for looks only. Height, joints, hit size, chest clock, screen face and hands stay the same, and no part changes how a robot plays.
+- Armor is never drawn on the robot. Your own shows as the gray bar above your health.
 - Expressions are animated.
 - In team battle the whole robot is the team color. Any color, picked by each team's host, or random.
 - Bright sky blue belongs to old bullets and their ghosts. During a snap the world turns black-and-white manga and only that blue stays.
@@ -32,6 +35,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 |---|---|
 | map.js | The five zones: solids, breakable chunks, ladders, wall toughness (TOUGH) |
 | sim.js | All the rules: movement, weapons, bullets, snaps, gadgets, power-ups, modes, bots. No drawing, so it runs in Node |
+| net.js | Playing with friends: what travels between computers, the host's and a friend's end of a match, and the room with its code. peerjs.min.js beside it makes the connections and loads only when needed |
 | weapons.js | Weapon models, split into body, magazine and spinning part |
 | art.js | Robot body, arms, animated faces, robot paint, city drawing, sky, ink and manga page shader |
 | look.js | The switchable graphics: Low/Medium/High presets, robots drawn in merged batches, contact shadows, lamp glow, frame rate label |
@@ -39,6 +43,12 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 | game.js | Camera, sound, controls, title screen, menus, HUD |
 
 sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
+Online, `sim.me` is the robot at this computer and is not always number 0; `r.human` means any player, `r.away` a friend's. A new event that others must hear needs a line in WIRE in net.js, and anything new that changes the rules must be decided by the host. Change VERSION in net.js when two versions can't play together.
+Head shapes are in HEADS in art.js, built from stacked outlines; the face and the antennas are laid onto each shell automatically. Antennas are runs of points in ANTENNA and tips are shapes in TOPPER, both in art.js. A tip's front faces -z and its middle sits at the end of the rod.
+Chest shapes are in CHESTS in art.js, built the same way around frame(), which holds the waist, hips, neck and shoulder caps that every chest shares. slab() cuts flat panels out of a shell.
+Arm shapes are in ARMS in art.js, an upper and a fore piece each. They can turn any way round, so every detail sits on both sides.
+Leg shapes are in LEGS in art.js, a thigh, a shin and a boot each. Every boot's sole sits .176 below the ankle, so all robots stand and walk the same. The robot viewer on the My robot tab is `view` in game.js. mixBots() in game.js deals the bots their parts at the start of a match.
+Faces: PARTS in art.js says where each yellow shape sits. After changing site/faces.png, run python3 tools/faces.py and paste the table it prints over PARTS.
 
 Things you can see but that aren't plain boxes (awnings, peaked roofs, cloth shades, lamp posts, trunks) get their solid shape in fill() in map.js. Anything new that looks like you could stand on it needs one too.
 TIPS in sim.js says where each barrel ends. It has to match the model in weapons.js, because every bullet starts there.
@@ -46,6 +56,7 @@ TIPS in sim.js says where each barrel ends. It has to match the model in weapons
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
     node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome
+    node checknet.js                       # online matches over a pretend bad connection: everybody must see the same match
     pip install playwright opencv-python && playwright install chromium
     python3 shot.py title menu             # pictures, saved as s_*.png
     python3 shot.py js                     # ladders, demolition, pickups, every gun
