@@ -18,8 +18,8 @@ class STORMVIEW {
     const k = this.k, W = Math.round((L.x1 - L.x0) * k), H = Math.round((L.z1 - L.z0) * k); for (const c of [this.cv, this.back]) { c.width = W; c.height = H; } this.fog.width = w; this.fog.height = h; const g = this.back.getContext('2d'); g.fillStyle = '#4b4a50'; g.fillRect(0, 0, W, H); // the streets, then everything tall enough to matter
     for (const b of zone.solids) { if (b.y1 < 1.9 || b.home?.[1] < 1.9 || b.x1 - b.x0 < .5 || b.z1 - b.z0 < .5 || ['awning', 'post', 'peak'].includes(b.kind)) continue; g.fillStyle = b.y1 > 6 ? '#a39a90' : b.y1 > 3.2 ? '#8d8580' : '#79736f'; g.fillRect((b.x0 - L.x0) * k, (b.z0 - L.z0) * k, (b.x1 - b.x0) * k, (b.z1 - b.z0) * k); } this.next = 0;
   }
-  draw(sim, me, yaw, t) {
-    const S = this.storm; if (!S) return; this.ink.u.now.value = S.time / S.full; this.mat.uniforms.t.value = t; if (t < this.next && t > this.next - 1) return; this.next = t + .06; this.edge(S); this.map(S, sim, me, yaw, t);
+  draw(sim, me, yaw, t, seen) { // seen: the robot you watch once you're out
+    const S = this.storm; if (!S) return; this.ink.u.now.value = S.time / S.full; this.mat.uniforms.t.value = t; if (t < this.next && t > this.next - 1) return; this.next = t + .06; this.edge(S); this.map(S, sim, me, seen && me ? seen.yaw : yaw, t, seen && me ? seen : me);
   }
   edge(S) { // walk over the grid and put a piece of wall wherever the storm's edge crosses a square
     const { w, h, at, L } = S, T = S.time, P = this.geo.attributes.position.array; let n = 0; const H = 13, c = [0, 0, 0, 0];
@@ -30,12 +30,12 @@ class STORMVIEW {
     }
     this.geo.setDrawRange(0, n * 6); this.geo.attributes.position.needsUpdate = true;
   }
-  map(S, sim, me, yaw, t) {
+  map(S, sim, me, yaw, t, spot) {
     const g = this.cv.getContext('2d'), f = this.fog.getContext('2d'), { w, h, at, own, L } = S, k = this.k, W = this.cv.width, H = this.cv.height, d = f.createImageData(w, h), leg = S.legs[Math.max(0, S.leg)], hot = S.leg >= 0 ? leg.a : -2, glow = 95 + Math.sin(t * 5) * 45;
     for (let i = 0; i < w * h; i++) { const o = i * 4; if (at[i] < S.time) { d.data[o] = 255; d.data[o + 1] = 246; d.data[o + 2] = 232; d.data[o + 3] = 222; } else if (own[i] === hot) { d.data[o] = 255; d.data[o + 1] = 150; d.data[o + 2] = 40; d.data[o + 3] = glow; } } f.putImageData(d, 0, 0);
     g.drawImage(this.back, 0, 0); g.drawImage(this.fog, -k, -k, w * 2 * k, h * 2 * k); const X = x => (x - L.x0) * k, Y = z => (z - L.z0) * k, u = k * 2.1;
     g.lineWidth = u * .9; g.strokeStyle = '#211f27'; g.fillStyle = '#fff1dc'; g.beginPath(); g.arc(X(0), Y(0), u * 3.4, 0, 7); g.fill(); g.stroke(); const a = S.aim * Math.PI * 2; g.strokeStyle = '#e2492f'; g.lineWidth = u * 1.2; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(0) + Math.sin(a) * u * 3.2, Y(0) - Math.cos(a) * u * 3.2); g.stroke();
     if (!me) return; for (const r of sim.robots) if (r !== me && r.alive && r.team >= 0 && r.team === me.team) { g.fillStyle = '#ffb52e'; g.strokeStyle = '#211f27'; g.lineWidth = u * .6; g.beginPath(); g.arc(X(r.x), Y(r.z), u * 1.5, 0, 7); g.fill(); g.stroke(); }
-    if (me.alive) { g.save(); g.translate(X(me.x), Y(me.z)); g.rotate(-yaw); g.fillStyle = '#ff3f9f'; g.strokeStyle = '#fff'; g.lineWidth = u * .7; g.beginPath(); g.moveTo(0, -u * 2.9); g.lineTo(u * 1.9, u * 2); g.lineTo(0, u * 1); g.lineTo(-u * 1.9, u * 2); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+    if (spot?.alive) { g.save(); g.translate(X(spot.x), Y(spot.z)); g.rotate(-yaw); g.fillStyle = '#ff3f9f'; g.strokeStyle = '#fff'; g.lineWidth = u * .7; g.beginPath(); g.moveTo(0, -u * 2.9); g.lineTo(u * 1.9, u * 2); g.lineTo(0, u * 1); g.lineTo(-u * 1.9, u * 2); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   }
 }
