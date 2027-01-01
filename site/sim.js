@@ -12,6 +12,7 @@
     rewind: 1.6, liveK: 1, botK: .42, // new bullets from bots hurt less, for now
     echoSpeed: 52, walk: 6.2, run: 9.2, crouch: 3.1, slide: 11.5, slideTime: .85, bot: 5.3,
     packHeal: 40, packWait: 18, mendWait: 5, mend: 7,
+    grip: { go: 80, turn: 115, stop: 90, air: 30, drift: 9 }, // how hard feet bite, in metres per second per second: higher is snappier, lower is slidier. air and drift are for steering, or not, in mid-air
     gateHold: 3, gateLinger: 2, gateSize: 2.2, gateOpen: 10,
     teamGoal: 30, ffaGoal: 15, teamTime: 240, respawn: 4, armor: 50,
     botError: .2, botDodge: .85, botSight: 28, botTool: 1, botRest: 2.6
@@ -33,6 +34,8 @@
     revolver: { name: 'Revolver', say: 'Six heavy shots', hurt: 44, old: 55, gap: .48, mag: 6, reload: 1.9, speed: 95, far: 75, hip: .018, aim: .003, kick: .035, zoom: 52, like: 14, wall: 1.3 },
     knife: { name: 'Laser knife', say: 'Up close', hurt: 55, gap: .5, mag: Infinity, reload: .01, kick: 0, zoom: 80, melee: 2.3, like: 1.5 }
   };
+  // where the tip of each barrel is, from a point between the shoulders: right, up, forward. Matches the models in weapons.js
+  const TIPS = { rifle: [.24, .088, .955], smg: [.22, .075, .7], burst: [.23, .082, .91], shotgun: [.24, .112, .878], minigun: [.25, -.07, .92], sniper: [.24, .07, 1.345], crossbow: [.24, .113, .775], bouncer: [.24, .088, .839], delay: [.24, .084, .985], rocket: [.27, .11, .8], launcher: [.24, .105, .768], pistol: [.13, .133, .635], revolver: [.13, .132, .795] };
   const MAINS = ['rifle', 'smg', 'burst', 'shotgun', 'minigun', 'sniper', 'crossbow', 'bouncer', 'delay', 'rocket', 'launcher'], SIDES = ['pistol', 'revolver'];
   const GEAR = {
     grenade: { name: 'Snap grenade', uses: 2, thrown: 1, say: 'Every old bullet near where it lands fires again' },
@@ -79,14 +82,14 @@
   function use(key) {
     if (!cache[key]) { const zone = MAP.make[key](); Z = zone; L = zone.limit; build(zone); cache[key] = zone; }
     Z = cache[key]; L = Z.limit; HD = Z.hand; ({ nodes, floors, GX, GZ, gx, gz } = Z.nav); from = new Int32Array(nodes.length); queue = new Int32Array(nodes.length);
-    for (const b of Z.breaks) { b.hp = b.max; if (b.kind === 'era') b.y1 = b.ruin; else [b.y0, b.y1] = b.home; if (b.cab) [b.cab.y0, b.cab.y1] = b.cab.home ||= [b.cab.y0, b.cab.y1]; } return Z;
+    for (const b of Z.breaks) { b.hp = b.max; if (b.kind === 'era') b.y1 = b.ruin; else [b.y0, b.y1] = b.home; for (const q of [b.cab, b.lid]) if (q) [q.y0, q.y1] = q.home ||= [q.y0, q.y1]; } return Z;
   }
   function build(zone) {
     gx = Math.floor(L.x0); gz = Math.floor(L.z0); GX = Math.ceil(L.x1) - gx; GZ = Math.ceil(L.z1) - gz; nodes = []; floors = Array.from({ length: GX * GZ }, () => []);
     for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
       const x = gx + i + .5, z = gz + j + .5; if (x < L.x0 || x > L.x1 || z < L.z0 || z > L.z1) continue;
       const here = Z.near(x, z).filter(b => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1), hs = new Set([0]); let step = -1;
-      for (const b of here) if (b.kind === 'step' || b.kind === 'slice') step = Math.max(step, b.y1); else if (!['rail', 'parapet', 'cab', 'car', 'era', 'planter', 'barrier', 'sill', 'wall', 'front', 'diner', 'tin', 'stall', 'counter', 'shelf', 'hut', 'hutwall', 'ac'].includes(b.kind) && b.y1 < 8) hs.add(b.y1);
+      for (const b of here) if (b.kind === 'step' || b.kind === 'slice') step = Math.max(step, b.y1); else if (!['rail', 'parapet', 'cab', 'car', 'era', 'planter', 'barrier', 'sill', 'wall', 'front', 'diner', 'tin', 'stall', 'counter', 'shelf', 'hut', 'hutwall', 'ac', 'awning', 'peak', 'post'].includes(b.kind) && b.y1 < 8) hs.add(b.y1);
       if (step >= 0) { for (const h of [...hs]) if (h < step + .01 && h > step - 3.4) hs.delete(h); for (const b of here) if ((b.kind === 'step' || b.kind === 'slice') && !here.some(q => q !== b && (q.kind === 'step' || q.kind === 'slice') && q.y1 > b.y1 && q.y1 < b.y1 + 1.6)) hs.add(b.y1); }
       for (const h of hs) if (fits(x, h, z, .47)) { floors[j * GX + i].push(nodes.length); nodes.push({ x, y: h, z, i, j, to: [] }); }
     }
@@ -227,7 +230,7 @@
     }
 
     // ---- the time snap ----
-    ghostsOf(list) { const out = [], last = {}; for (const s of list) { const g = last[s.by]; if (g && s.t - g.t < 1.2 && Math.hypot(s.x - g.x, s.z - g.z) < 1.5) { g.t = g.end = s.t; continue; } if (s.seg) continue; out.push(last[s.by] = { by: s.by, t: s.t, start: s.t, end: s.t, x: s.x, y: s.fy, z: s.z, cr: s.cr, yaw: Math.atan2(-s.dx, -s.dz) }); } return out; }
+    ghostsOf(list) { const out = [], last = {}; for (const s of list) { const g = last[s.by]; if (g && s.t - g.t < 1.2 && Math.hypot(s.bx - g.x, s.bz - g.z) < 1.5) { g.t = g.end = s.t; continue; } if (s.seg) continue; out.push(last[s.by] = { by: s.by, t: s.t, start: s.t, end: s.t, x: s.bx, y: s.fy, z: s.bz, cr: s.cr, yaw: Math.atan2(-s.dx, -s.dz) }); } return out; }
     clock(dt) {
       this.phaseT += dt; this.next -= dt;
       if (!this.T.snaps) { if (this.next <= 0) { this.next = this.T.snapGap; if (this.gate && !this.gate.open) { this.gate.open = true; this.gate.shut = 0; this.events.push({ type: 'gateOpen' }); } } return; }
@@ -239,23 +242,33 @@
         this.squeeze = t => (t - t0) / span * spread; this.echo = this.back.map(s => ({ s, d: -this.squeeze(s.t) * this.T.echoSpeed, len: 1 })); this.back = []; this.snaps++; this.phase = 'replay'; this.phaseT = 0; this.next = this.T.snapGap; this.events.push({ type: 'snap', count: n });
       } else if (this.phase === 'replay' && !this.echo.length) { this.phase = 'run'; this.phaseT = 0; this.ghosts = []; this.events.push({ type: 'calm' }); }
     }
-    localSnap(x, y, z, r, who) { // a small snap in one place: only the old bullets that crossed this spot come back
-      const hits = []; for (let i = this.shots.length - 1; i >= 0 && hits.length < 170; i--) { const s = this.shots[i], t = clamp((x - s.x) * s.dx + (y - s.y) * s.dy + (z - s.z) * s.dz, 0, s.len); if (this.time - s.t > .8 && (s.x + s.dx * t - x) ** 2 + (s.y + s.dy * t - y) ** 2 + (s.z + s.dz * t - z) ** 2 < r * r * .7) hits.push(s); }
-      hits.reverse(); const n = hits.length, t0 = n ? hits[0].t : 0, span = n ? Math.max(.01, hits[n - 1].t - t0) : 1, spread = Math.min(1.8, .5 + n * .01), squeeze = t => (t - t0) / span * spread;
-      this.bursts.push({ x, y, z, r, who, t: 0, rewind: .7, back: hits, ghosts: this.ghostsOf(hits), squeeze, phase: 'rewind', echo: [] }); this.events.push({ type: 'burst', x, y, z, r, who, count: n });
+    // A small snap in one place. Only the old bullets that crossed this spot come back, and the dome is a hard wall for the past:
+    // they appear where they came into it and are gone where they leave. Nothing old can touch anything outside.
+    localSnap(x, y, z, r, who) {
+      const dome = { x, y, z, r, who, t: 0, rewind: .7, phase: 'rewind', echo: [] }, hits = []; let lobs = 12; // following bombs is slow work, so only the latest few
+      for (let i = this.shots.length - 1; i >= 0 && hits.length < 170; i--) { const s = this.shots[i]; if (this.time - s.t <= .8) continue;
+        if (s.arc) { if (lobs > 0 && Math.hypot(s.x - x, s.y - y, s.z - z) < r + 26) { lobs--; const g = this.lobInto(s, dome); if (g) hits.push({ s, in: 0, out: 0, g }); } continue; }
+        const mid = (x - s.x) * s.dx + (y - s.y) * s.dy + (z - s.z) * s.dz, t = clamp(mid, 0, s.len), near = (s.x + s.dx * t - x) ** 2 + (s.y + s.dy * t - y) ** 2 + (s.z + s.dz * t - z) ** 2; if (near >= r * r * .7) continue;
+        const off = (s.x + s.dx * mid - x) ** 2 + (s.y + s.dy * mid - y) ** 2 + (s.z + s.dz * mid - z) ** 2, half = Math.sqrt(Math.max(0, r * r - off)); hits.push({ s, in: Math.max(0, mid - half), out: mid + half }); }
+      hits.reverse(); const n = hits.length, t0 = n ? hits[0].s.t : 0, span = n ? Math.max(.01, hits[n - 1].s.t - t0) : 1, spread = Math.min(1.8, .5 + n * .01), squeeze = t => (t - t0) / span * spread;
+      this.bursts.push(Object.assign(dome, { back: hits, squeeze, ghosts: this.ghostsOf(hits.map(h => h.s)).filter(g => Math.hypot(g.x - x, g.y + .9 - y, g.z - z) < r - .6) })); this.events.push({ type: 'burst', x, y, z, r, who, count: n });
+    }
+    lobInto(s, dome) { // follow an old lobbed bomb along its path until it is inside the dome
+      const g = this.bomb(s, true, dome.who); g.dome = dome; for (let i = 0; i < 156; i++) { if (Math.hypot(g.x - dome.x, g.y - dome.y, g.z - dome.z) < dome.r - .1) return g; if (g.hit && g.t - g.hit > .75) return null; this.roll(g, 1 / 60, true); } return null;
     }
 
     // ---- bullets in flight, new and old ----
     fly(dt) {
       const turn = this.turn;
-      const run = (list, isEcho, owner) => {
+      const run = (list, isEcho, owner, dome) => {
         const add = []; let w = 0;
         for (const b of list) {
           const s = b.s, g = GUNS[s.gun], was = b.d; let v = isEcho ? this.T.echoSpeed : g.speed;
           if (was > 0 && this.bubbles.length && this.slowAt(s.x + s.dx * was, s.y + s.dy * was, s.z + s.dz * was)) v = Math.min(v, 60) * .07;
           b.d += v * dt; if (b.d <= 0) { list[w++] = b; continue; }
-          if (isEcho && was <= 0) { this.events.push({ type: 'echoShot', s }); if (s.arc) { this.lob(s, true, owner); continue; } b.len = ray(s.x, s.y, s.z, s.dx, s.dy, s.dz, s.far); } // old bullets meet the world as it is now
-          const a = Math.max(0, was), end = Math.min(b.d, b.len), ox = s.x + s.dx * a, oy = s.y + s.dy * a, oz = s.z + s.dz * a; let best = end - a, who = null, hand = false;
+          const i0 = b.in || 0; if (b.d <= i0) { list[w++] = b; continue; }
+          if (isEcho && was <= i0) { this.events.push({ type: 'echoShot', s }); if (s.arc) { b.g ? this.thrown.push(b.g) : this.lob(s, true, owner); continue; } const out = Math.min(s.far, b.out ?? s.far); b.len = i0 + ray(s.x + s.dx * i0, s.y + s.dy * i0, s.z + s.dz * i0, s.dx, s.dy, s.dz, out - i0); b.rim = b.out < s.far && b.len >= b.out - 1e-6; } // old bullets meet the world as it is now
+          const a = Math.max(i0, was), end = Math.min(b.d, b.len), ox = s.x + s.dx * a, oy = s.y + s.dy * a, oz = s.z + s.dz * a; let best = end - a, who = null, hand = false;
           if (HD && oy < 3 && ox * ox + oz * oz < 260) { const t = rayHand(turn, ox, oy, oz, s.dx, s.dy, s.dz); if (t >= 0 && t <= best) { best = t; hand = true; } }
           for (const r of this.robots) {
             if (!r.alive || (!isEcho && r.id === s.by && !s.seg)) continue; // old bullets, and bounced ones, can hit the robot that fired them
@@ -264,7 +277,8 @@
           }
           const p = { x: ox + s.dx * best, y: oy + s.dy * best, z: oz + s.dz * best, echo: isEcho };
           if (who || hand || b.d >= b.len) {
-            if (g.boom) { this.explode(p.x - s.dx * .15, p.y - s.dy * .15, p.z - s.dz * .15, g.boom, g.blast * (this.robots[s.by].human ? 1 : .55), s, isEcho, owner); continue; }
+            if (b.rim && !who && !hand) { this.events.push({ type: 'rim', ...p }); continue; } // the past stops at the edge of the dome
+            if (g.boom) { this.explode(p.x - s.dx * .15, p.y - s.dy * .15, p.z - s.dz * .15, g.boom, g.blast * (this.robots[s.by].human ? 1 : .55), s, isEcho, owner, dome); continue; }
             if (who) { const head = p.y > who.y + height(who) * .74; this.hurt(who, (isEcho ? g.old : g.hurt * (this.robots[s.by].human ? this.T.liveK : this.T.botK)) * (head ? 1.45 : 1), s, isEcho, owner, head); this.events.push({ type: 'spark', ...p, robot: true }); continue; }
             const air = !hand && b.len >= s.far, h = hand || air ? null : trace(ox, oy, oz, s.dx, s.dy, s.dz, end - a + .4); this.events.push({ type: 'spark', ...p, air, axis: h?.axis, dx: s.dx, dy: s.dy, dz: s.dz, box: h?.box });
             if (h?.box?.max) this.wallHurt(h.box, (isEcho ? g.old * .4 : g.hurt * (this.robots[s.by].human ? 1 : .3)) * (g.wall || 1), p, s.by);
@@ -274,11 +288,12 @@
         list.length = w; for (const q of add) list.push(q);
       };
       run(this.live, false); run(this.echo, true);
-      for (const u of this.bursts) { u.t += dt; if (u.phase === 'rewind' && u.t >= u.rewind) { u.phase = 'replay'; u.t = 0; u.echo = u.back.map(s => ({ s, d: -u.squeeze(s.t) * this.T.echoSpeed, len: 1 })); u.back = []; this.events.push({ type: 'burstGo', x: u.x, y: u.y, z: u.z }); } if (u.phase === 'replay') run(u.echo, true, u.who); }
-      this.bursts = this.bursts.filter(u => u.phase === 'rewind' || u.echo.length || u.t < .8);
+      for (const u of this.bursts) { u.t += dt; if (u.phase === 'rewind' && u.t >= u.rewind) { u.phase = 'replay'; u.t = 0; u.echo = u.back.map(h => ({ ...h, d: h.in - u.squeeze(h.s.t) * this.T.echoSpeed, len: h.in + 1 })); u.back = []; this.events.push({ type: 'burstGo', x: u.x, y: u.y, z: u.z }); } if (u.phase === 'replay') run(u.echo, true, u.who, u); }
+      this.bursts = this.bursts.filter(u => u.phase === 'rewind' || u.echo.length || u.t < .8 || this.thrown.some(g => g.dome === u));
       for (const f of this.fuses.splice(0)) (f.t -= dt) > 0 ? this.fuses.push(f) : this.explode(f.x, f.y, f.z, f.r, f.dmg, { by: f.by, t: this.time, gun: 'car' }, false, null);
     }
-    lob(s, old, owner) { const g = GUNS[s.gun]; this.thrown.push({ kind: 'bomb', s, old, owner, who: this.robots[s.by], x: s.x, y: s.y, z: s.z, vx: s.dx * g.speed, vy: s.dy * g.speed + 3, vz: s.dz * g.speed, t: 0, hit: 0 }); }
+    bomb(s, old, owner) { const g = GUNS[s.gun]; return { kind: 'bomb', s, old, owner, who: this.robots[s.by], x: s.x, y: s.y, z: s.z, vx: s.dx * g.speed, vy: s.dy * g.speed + 3, vz: s.dz * g.speed, t: 0, hit: 0 }; }
+    lob(s, old, owner) { this.thrown.push(this.bomb(s, old, owner)); }
 
     // ---- breaking things ----
     wallHurt(b, amount, p, by) {
@@ -286,20 +301,21 @@
       if (b.hp > 0) { if (was > b.max * .5 && b.hp <= b.max * .5) this.events.push({ type: 'crack', b }); return; }
       b.hp = 0; this.wrecked++; this.events.push({ type: 'break', b, p, y0: b.y0, y1: b.y1 });
       if (b.kind === 'era') { b.y1 = b.ruin; b.hp = b.max; this.eraOn = this.eraOn.filter(e => e.b !== b); return; }
-      if (b.bomb) { this.fuses.push({ t: rnd(.1, .3), x: (b.x0 + b.x1) / 2, y: b.y0 + .7, z: (b.z0 + b.z1) / 2, r: b.kind === 'pump' ? 6.4 : 5, dmg: 100, by }); if (b.kind === 'car') { b.y1 = b.y0 + .55; if (b.cab) b.cab.y0 = b.cab.y1 = -99; return; } } b.y0 = b.y1 = -99;
+      if (b.bomb) { this.fuses.push({ t: rnd(.1, .3), x: (b.x0 + b.x1) / 2, y: b.y0 + .7, z: (b.z0 + b.z1) / 2, r: b.kind === 'pump' ? 6.4 : 5, dmg: 100, by }); if (b.kind === 'car') { b.y1 = b.y0 + .55; if (b.cab) b.cab.y0 = b.cab.y1 = -99; return; } } b.y0 = b.y1 = -99; if (b.lid) b.lid.y0 = b.lid.y1 = -99;
     }
     mend(b) { // put a broken piece back, unless somebody is standing in it
       if (this.robots.some(r => r.alive && r.x > b.x0 - .5 && r.x < b.x1 + .5 && r.z > b.z0 - .5 && r.z < b.z1 + .5 && r.y < b.home[1] && r.y + TALL > b.home[0])) return false;
-      b.hp = b.max; [b.y0, b.y1] = b.home; if (b.cab) [b.cab.y0, b.cab.y1] = b.cab.home; this.events.push({ type: 'mend', b }); return true;
+      b.hp = b.max; [b.y0, b.y1] = b.home; for (const q of [b.cab, b.lid]) if (q) [q.y0, q.y1] = q.home; this.events.push({ type: 'mend', b }); return true;
     }
-    explode(x, y, z, r, dmg, s, isEcho, owner) {
-      this.events.push({ type: 'boom', x, y, z, r, echo: isEcho }); const by = owner || this.robots[s.by];
+    explode(x, y, z, r, dmg, s, isEcho, owner, dome) { // dome: an old blast that has to stay inside its bubble
+      const held = (a, b, c) => !dome || (a - dome.x) ** 2 + (b - dome.y) ** 2 + (c - dome.z) ** 2 < dome.r ** 2;
+      this.events.push({ type: 'boom', x, y, z, r: dome ? clamp(dome.r - Math.hypot(x - dome.x, y - dome.y, z - dome.z), .8, r) : r, echo: isEcho }); const by = owner || this.robots[s.by];
       for (const o of this.robots) {
-        if (!o.alive) continue; const dx = o.x - x, dy = o.y + height(o) * .5 - y, dz = o.z - z, d = Math.hypot(dx, dy, dz) || .01, k = 1 - Math.max(0, d - .5) / r; if (k <= 0) continue;
+        if (!o.alive) continue; const dx = o.x - x, dy = o.y + height(o) * .5 - y, dz = o.z - z, d = Math.hypot(dx, dy, dz) || .01, k = 1 - Math.max(0, d - .5) / r; if (k <= 0 || !held(o.x, o.y + height(o) * .5, o.z)) continue;
         const open = ray(x, y, z, dx / d, dy / d, dz / d, d) > d - .5, f = k * (open ? 1 : .3), mine = o.id === s.by; o.vx += dx / d * f * 11; o.vz += dz / d * f * 11; o.vy = Math.max(o.vy, 2) + f * (mine ? 8 : 5); o.ground = false; o.air = 1; o.hop = 0; o.slideT = 0; // everybody gets thrown
         if (o.team >= 0 && o.team === by.team && !mine) continue; this.hurt(o, dmg * f * (mine && !isEcho ? .45 : 1), s, isEcho, owner, false, 'boom');
       }
-      for (const b of Z.breaks) { if (b.hp <= 0 || x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r) continue; const d = gapTo(b, x, y, z); if (d < r) this.wallHurt(b, dmg * 2.1 * (1 - d / r), { x, y, z, boom: true }, s.by); }
+      for (const b of Z.breaks) { if (b.hp <= 0 || x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r) continue; const d = gapTo(b, x, y, z); if (d < r && held((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2)) this.wallHurt(b, dmg * 2.1 * (1 - d / r), { x, y, z, boom: true }, s.by); }
     }
 
     hurt(r, amount, s, isEcho, owner, head, how) {
@@ -314,16 +330,21 @@
     }
 
     // ---- shooting, stabbing, throwing ----
+    muzzle(r) { // the tip of the barrel, which is where every bullet starts. If the barrel pokes through a wall or a robot, the bullet starts just short of it
+      const [side, up, out] = TIPS[r.gun] || [.25, 0, .6], c = Math.cos(r.yaw), s = Math.sin(r.yaw), p = r.pitch || 0, cp = Math.cos(p), sp = Math.sin(p), cr = r.cr || 0, f = .03 + .1 * cr + out * cp - up * sp;
+      const ex = r.x, ey = r.y + eye(r), ez = r.z, mx = c * side - s * f, my = 1.29 - .36 * cr + up * cp + out * sp - eye(r), mz = -s * side - c * f, l = Math.hypot(mx, my, mz), x = mx / l, y = my / l, z = mz / l;
+      let t = ray(ex, ey, ez, x, y, z, l + .06) - .06; for (const o of this.robots) if (o.alive && o !== r) { const h = hitRobot(o, ex, ey, ez, x, y, z); if (h >= 0 && h < t) t = h; }
+      const k = Math.max(0, Math.min(l, t)); return { x: ex + x * k, y: ey + y * k, z: ez + z * k, poke: k < l - .01 };
+    }
     fire(r, dx, dy, dz, spread = 0) {
       const g = GUNS[r.gun]; r.cool = g.gap; r.kick = 1; r.shotT = this.time; r.runLock = .3;
       if (g.melee) { r.swing = 1; r.hand = -(r.hand || 1); let best = null, bs = g.melee; for (const o of this.robots) if (o.alive && this.foes(r, o) && Math.abs(o.y - r.y) < 1.5) { const x = o.x - r.x, z = o.z - r.z, d = Math.hypot(x, z); if (d < bs && (x * dx + z * dz) / (d * Math.hypot(dx, dz) || 1) > .55) { bs = d; best = o; } }
         this.events.push({ type: 'swing', who: r, hit: !!best }); if (best) { const back = Math.cos(wrap(best.yaw - r.yaw)) > .5; this.hurt(best, g.hurt * (r.human ? 1 : .32) * (back && r.human ? 2.6 : 1), { by: r.id, t: this.time, gun: 'knife' }, false, null, back, 'knife'); this.events.push({ type: 'spark', x: best.x, y: best.y + 1.1, z: best.z, robot: true }); }
         else { const h = trace(r.x, r.y + eye(r) - .2, r.z, dx, dy, dz, 1.7); if (h.box?.max) this.wallHurt(h.box, 45, { x: r.x + dx * h.t, y: r.y + 1.2, z: r.z + dz * h.t }, r.id); } return; }
-      const cy = Math.cos(r.yaw), sy = Math.sin(r.yaw), ex = r.x, ey = r.y + eye(r), ez = r.z; let mx = cy * .27 - sy * .7, my = -.2, mz = -sy * .27 - cy * .7; const l = Math.hypot(mx, my, mz);
-      if (ray(ex, ey, ez, mx / l, my / l, mz / l, l + .1) < l) mx = my = mz = 0; // gun poking into a wall
+      const M = this.muzzle(r);
       for (let i = 0; i < (g.pellets || 1); i++) {
         const q = () => (Math.random() + Math.random() - 1) * spread; let x = dx + q(), y = dy + q(), z = dz + q(); const m = Math.hypot(x, y, z); x /= m; y /= m; z /= m;
-        const s = { t: this.time, by: r.id, gun: r.gun, x: ex + mx, y: ey + my, z: ez + mz, fy: r.y, cr: r.cr, dx: x, dy: y, dz: z, len: 0, far: g.far, bounce: g.bounce || 0, arc: g.arc }; s.len = g.arc ? Math.min(5, ray(s.x, s.y, s.z, x, y, z, 5)) : ray(s.x, s.y, s.z, x, y, z, g.far); this.shots.push(s); if (g.arc) this.lob(s); else this.live.push({ s, d: 0, len: s.len }); if (!i) this.events.push({ type: 'shot', who: r, s });
+        const s = { t: this.time, by: r.id, gun: r.gun, x: M.x, y: M.y, z: M.z, poke: M.poke, bx: r.x, bz: r.z, fy: r.y, cr: r.cr, dx: x, dy: y, dz: z, len: 0, far: g.far, bounce: g.bounce || 0, arc: g.arc }; s.len = g.arc ? Math.min(5, ray(s.x, s.y, s.z, x, y, z, 5)) : ray(s.x, s.y, s.z, x, y, z, g.far); this.shots.push(s); if (g.arc) this.lob(s); else this.live.push({ s, d: 0, len: s.len }); if (!i) this.events.push({ type: 'shot', who: r, s });
       }
       r.bloom = Math.min(1, r.bloom + (g.auto ? .16 : .3)); if (--r.mag[r.gun] <= 0) this.reload(r);
     }
@@ -338,14 +359,17 @@
       else if (g.id === 'era') { let n = 0; for (const b of Z.breaks) { if (Math.hypot((b.x0 + b.x1) / 2 - r.x, (b.z0 + b.z1) / 2 - r.z) > 16) continue; if (b.kind === 'era') { b.y1 = b.whole; b.hp = b.max; n++; const o = this.eraOn.find(e => e.b === b); if (o) o.t = 20; else this.eraOn.push({ b, t: 20 }); } else if (b.hp < b.max && this.mend(b)) n++; } if (!n) { this.events.push({ type: 'nope', who: r }); return false; } say({ n }); }
       if (--g.n <= 0) r.gear = null; return true;
     }
+    roll(g, d, quiet) { // one step of something flying and bouncing
+      g.t += d; g.vy -= 20 * d; const v = Math.hypot(g.vx, g.vy, g.vz), m = v * d;
+        if (m > 1e-5) { const h = trace(g.x, g.y, g.z, g.vx / v, g.vy / v, g.vz / v, m + .12);
+          if (h.axis && h.t < m + .1) { const f = Math.max(0, h.t - .1) / v; g.x += g.vx * f; g.y = Math.max(.08, g.y + g.vy * f); g.z += g.vz * f; g.hit = g.hit || g.t; if (v > 3 && !quiet) this.events.push({ type: 'tink', x: g.x, z: g.z }); const n = 'v' + h.axis; for (const a of ['vx', 'vy', 'vz']) g[a] *= a === n ? -.42 : .72; } else { g.x += g.vx * d; g.y += g.vy * d; g.z += g.vz * d; } }
+    }
     tools(dt) {
       this.thrown = this.thrown.filter(g => {
-        const k = this.bubbles.length && this.slowAt(g.x, g.y, g.z) ? .1 : 1, d = dt * k; g.t += d; g.vy -= 20 * d; const v = Math.hypot(g.vx, g.vy, g.vz), m = v * d;
-        if (m > 1e-5) { const h = trace(g.x, g.y, g.z, g.vx / v, g.vy / v, g.vz / v, m + .12);
-          if (h.axis && h.t < m + .1) { const f = Math.max(0, h.t - .1) / v; g.x += g.vx * f; g.y = Math.max(.08, g.y + g.vy * f); g.z += g.vz * f; g.hit = g.hit || g.t; if (v > 3) this.events.push({ type: 'tink', x: g.x, z: g.z }); const n = 'v' + h.axis; for (const a of ['vx', 'vy', 'vz']) g[a] *= a === n ? -.42 : .72; } else { g.x += g.vx * d; g.y += g.vy * d; g.z += g.vz * d; } }
+        this.roll(g, this.bubbles.length && this.slowAt(g.x, g.y, g.z) ? dt * .1 : dt); if (g.dome && Math.hypot(g.x - g.dome.x, g.y - g.dome.y, g.z - g.dome.z) > g.dome.r) { this.events.push({ type: 'rim', x: g.x, y: g.y, z: g.z }); return false; }
         const near = this.robots.some(o => o.alive && (g.old ? true : this.foes(g.who, o)) && g.t > .12 && Math.hypot(o.x - g.x, o.y + .9 - g.y, o.z - g.z) < 1);
         if (!(near || (g.hit && g.t - g.hit > (g.kind === 'bomb' ? .75 : .35)) || g.t > 2.6)) return true;
-        if (g.kind === 'bomb') { const w = GUNS[g.s.gun]; this.explode(g.x, g.y + .15, g.z, w.boom, w.blast * (g.who.human ? 1 : .55), g.s, !!g.old, g.owner); } else if (g.kind === 'grenade') this.localSnap(g.x, g.y + .6, g.z, 9, g.who); else { this.bubbles.push({ x: g.x, y: g.y + 1, z: g.z, r: 5, t: 7, who: g.who }); this.events.push({ type: 'bubble', x: g.x, y: g.y, z: g.z }); } return false;
+        if (g.kind === 'bomb') { const w = GUNS[g.s.gun]; this.explode(g.x, g.y + .15, g.z, w.boom, w.blast * (g.who.human ? 1 : .55), g.s, !!g.old, g.owner, g.dome); } else if (g.kind === 'grenade') this.localSnap(g.x, g.y + .6, g.z, 9, g.who); else { this.bubbles.push({ x: g.x, y: g.y + 1, z: g.z, r: 5, t: 7, who: g.who }); this.events.push({ type: 'bubble', x: g.x, y: g.y, z: g.z }); } return false;
       });
       this.bubbles = this.bubbles.filter(b => (b.t -= dt) > 0);
       this.decoys = this.decoys.filter(d => { d.t += dt; const i = Math.floor(d.t * 10), h = d.h[i], n = d.h[i + 1]; if (!n) { d.alive = false; this.events.push({ type: 'fade', x: d.x, y: d.y, z: d.z }); return false; } const f = d.t * 10 - i; d.x = h[0] + (n[0] - h[0]) * f; d.y = h[1] + (n[1] - h[1]) * f; d.z = h[2] + (n[2] - h[2]) * f; if (Math.hypot(n[0] - h[0], n[2] - h[2]) > 2) { d.x = n[0]; d.y = n[1]; d.z = n[2]; } d.yaw = h[3] + wrap(n[3] - h[3]) * f; d.pitch = h[4]; d.cr = h[5]; d.vx = h[6]; d.vz = h[7]; return true; });
@@ -361,35 +385,40 @@
           r.jumped = k.jump; if (r.y >= lad.y1 - .05) { r.y = Math.max(r.y, lad.y1); r.vx = -lad.nx * 4.6; r.vz = -lad.nz * 4.6; r.vy = 2.2; r.onLadder = null; r.ground = false; r.overTop = .3; } else if (r.onLadder) { r.ground = r.y <= lad.y0 + .01 && r.vy <= 0; if (r.y < lad.y0) r.y = lad.y0; return; } } else r.onLadder = null; } else r.onLadder = null;
       if (r.overTop > 0) { r.overTop -= dt; }
       r.slideWait -= dt; if (k.slide && r.slideT <= 0 && r.slideWait <= 0 && r.ground) { const v = Math.hypot(r.vx, r.vz); if (v > 4) { r.slideT = this.T.slideTime; r.sx = r.vx / v; r.sz = r.vz / v; this.events.push({ type: 'slide', who: r }); } }
-      let low = k.crouch || r.slideT > 0; if (!low && r.cr > .05 && hits(r.x, r.y, r.z, TALL, RAD - .06)) low = true; // no room to stand up
-      r.cr = clamp((r.cr || 0) + (low ? dt * 7.5 : -dt * 6.5), 0, 1); const tall = height(r);
+      const tight = hits(r.x, r.y, r.z, TALL, RAD - .02) && !hits(r.x, r.y, r.z, LOW, RAD - .02), low = k.crouch || r.slideT > 0 || tight; // no room to stand up, so duck
+      r.cr = clamp((r.cr || 0) + (low ? dt * 7.5 : -dt * 6.5), 0, 1); const tall = tight ? LOW : height(r);
       if (r.slideT > 0) { // fast at first, then grinding down, with a little steering
         r.slideT -= dt; const f = Math.max(0, r.slideT / this.T.slideTime), v = this.T.crouch + (this.T.slide - this.T.crouch) * Math.pow(f, .55); r.sx += wx * dt * 1.4; r.sz += wz * dt * 1.4; const m = Math.hypot(r.sx, r.sz) || 1; r.sx /= m; r.sz /= m; r.vx = r.sx * v; r.vz = r.sz * v; if (r.slideT <= 0) r.slideWait = .35;
       } else { // real weight: quick to start, quicker to stop or turn, and momentum carries through the air
         const v = r.cr > .5 && r.ground ? Math.min(k.speed, this.T.crouch) : k.speed, tx = wx * v, tz = wz * v, now = Math.hypot(r.vx, r.vz); let ax = tx - r.vx, az = tz - r.vz; const need = Math.hypot(ax, az), dot = l > .1 ? (r.vx * tx + r.vz * tz) / ((now * v) || 1) : 0;
-        const grip = r.ground ? (now > v + .6 && dot > .5 ? 14 : l < .1 ? 46 : dot < .2 ? 62 : now > 6 ? 24 : 44) : l < .1 ? 2 : pow === 'jet' ? 20 : 15, m = Math.min(need, grip * dt); if (need > 1e-4) { r.vx += ax / need * m; r.vz += az / need * m; } }
+        const thrown = now > this.T.run + 1, G = this.T.grip;
+        const grip = r.ground ? (thrown ? 30 : l < .1 ? G.stop : dot < .2 ? G.turn : G.go) : l < .1 ? (thrown ? 2 : G.drift) : thrown ? 15 : G.air, m = Math.min(need, grip * dt); if (need > 1e-4) { r.vx += ax / need * m; r.vz += az / need * m; } }
       // jumping forgives you: a press just before landing, or just after an edge, still counts
       const press = k.jump && !r.jumped; r.jumped = k.jump; r.wantJump = press ? .13 : r.wantJump - dt; r.air = r.ground ? 0 : r.air + dt;
       if (r.wantJump > 0 && r.air < .1 && r.vy <= .1) { r.vy = pow === 'boots' ? 13.4 : 7.8; r.ground = false; r.air = 1; r.wantJump = 0; r.hop = .5; if (r.slideT > 0) { r.vx *= 1.05; r.vz *= 1.05; } r.slideT = 0; this.events.push({ type: 'jump', who: r, boots: pow === 'boots' }); }
       r.jet = false; if (pow === 'jet' && k.jump && !r.ground && r.vy < 5.5) { r.vy = Math.min(5.5, r.vy + 48 * dt); r.jet = true; }
+      // never stay inside anything: if a wall came back, something shoved us, or we stood up under a ledge, take the shortest way out
+      const inn = (x, y, z) => box.find(b => y < b.y1 - STEP && y + tall > b.y0 + .001 && x > b.x0 - RAD + .001 && x < b.x1 + RAD - .001 && z > b.z0 - RAD + .001 && z < b.z1 + RAD - .001);
+      if (!(r.overTop > 0)) for (let i = 0; i < 4; i++) { const b = inn(r.x, r.y, r.z); if (!b) break;
+        const ways = [[b.x0 - RAD, r.y, r.z], [b.x1 + RAD, r.y, r.z], [r.x, r.y, b.z0 - RAD], [r.x, r.y, b.z1 + RAD], [r.x, b.y1, r.z], [r.x, b.y0 - tall, r.z]].filter(p => p[1] >= 0 && p[0] >= L.x0 && p[0] <= L.x1 && p[2] >= L.z0 && p[2] <= L.z1).map(p => [Math.hypot(p[0] - r.x, (p[1] - r.y) * 1.5, p[2] - r.z) + (inn(...p) ? 3 : 0), p]).sort((p, q) => p[0] - q[0]); if (!ways.length) break; const y = r.y; [r.x, r.y, r.z] = ways[0][1]; if (r.y < y) r.vy = Math.min(0, r.vy); else if (r.y > y) r.vy = Math.max(0, r.vy); }
       r.vy -= 22 * dt; r.hop = Math.max(0, (r.hop || 0) - dt); if (r.vy > 1.5 && !k.jump && r.hop > 0) r.vy -= 34 * dt; r.vy = Math.max(r.vy, -26); let climb = 0; // let go early for a shorter hop
       for (const ax of ['x', 'z']) {
-        r[ax] += r['v' + ax] * dt;
+        const from = r[ax]; r[ax] += r['v' + ax] * dt;
         for (const b of box) {
           if (r.y >= b.y1 - STEP || r.y + tall <= b.y0 || r.x <= b.x0 - RAD || r.x >= b.x1 + RAD || r.z <= b.z0 - RAD || r.z >= b.z1 + RAD) continue; if (r.overTop > 0 && b.y1 - r.y < 1.2) { r.y = Math.max(r.y, b.y1 - STEP + .01); continue; }
           if (!r.ground && (ax === 'x' ? wx * r.vx : wz * r.vz) > .3 && b.y1 - r.y < 1.15 && !hits(r.x + wx * .3, b.y1, r.z + wz * .3, LOW, .1)) climb = Math.max(climb, b.y1 - r.y); // grab the ledge and pull up
-          r[ax] = r[ax] < (b[ax + '0'] + b[ax + '1']) / 2 ? b[ax + '0'] - RAD : b[ax + '1'] + RAD; r['v' + ax] = 0; if (r.slideT > 0) r.slideT = Math.min(r.slideT, .12);
+          r[ax] = from <= b[ax + '0'] - RAD + .01 ? b[ax + '0'] - RAD : from >= b[ax + '1'] + RAD - .01 ? b[ax + '1'] + RAD : from; // back to the side we came from r['v' + ax] = 0; if (r.slideT > 0) r.slideT = Math.min(r.slideT, .12);
         }
       }
       if (climb > 0) { r.vy = Math.max(1.5, Math.sqrt(44 * (climb + .06))); if (!r.climb || this.time - r.climb > .5) this.events.push({ type: 'climb', who: r }); r.climb = this.time; }
-      let floor = 0; for (const b of box) if (r.y >= b.y1 - STEP && b.y1 > floor && r.x > b.x0 - RAD * .8 && r.x < b.x1 + RAD * .8 && r.z > b.z0 - RAD * .8 && r.z < b.z1 + RAD * .8) floor = b.y1;
+      let floor = 0; for (const b of box) if (r.y >= b.y1 - STEP && b.y1 > floor && r.x > b.x0 - RAD * .8 && r.x < b.x1 + RAD * .8 && r.z > b.z0 - RAD * .8 && r.z < b.z1 + RAD * .8) if (b.y1 < r.y + .02 || !hits(r.x, b.y1, r.z, LOW, RAD - .02)) floor = b.y1;
       r.onHand = false;
       if (HD && r.x * r.x + r.z * r.z < 200) { // the clock hand shoves you along, or carries you if you jump on
         const a = this.turn * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), u = r.x * s - r.z * c, w = r.x * c + r.z * s;
-        if (u > HD.from && u < HD.to + RAD * .6 && Math.abs(w) < HD.half + RAD) { if (r.y >= HD.top - STEP) { floor = Math.max(floor, HD.top); if (r.ground && this.phase !== 'rewind') { const t = dt / this.T.snapGap * Math.PI * 2, x = r.x; r.x -= r.z * t; r.z += x * t; } } else { const p = (w < 0 ? -1 : 1) * (HD.half + RAD) - w; r.x += c * p; r.z += s * p; r.onHand = true; } }
+        if (u > HD.from && u < HD.to + RAD * .6 && Math.abs(w) < HD.half + RAD) { if (r.y >= HD.top - STEP) { floor = Math.max(floor, HD.top); if (r.ground && this.phase !== 'rewind') { const t = dt / this.T.snapGap * Math.PI * 2, x = r.x; r.x -= r.z * t; r.z += x * t; } } else { const p = (w < 0 ? -1 : 1) * (HD.half + RAD) - w; r.x += c * p; r.z += s * p; r.onHand = true; if (inn(r.x, r.y, r.z)) { r.x -= c * p; r.z -= s * p; r.y = floor = HD.top; r.vy = 0; } } }
       }
       r.x = clamp(r.x, L.x0, L.x1); r.z = clamp(r.z, L.z0, L.z1); if (r.y > 22) { r.y = 22; r.vy = Math.min(0, r.vy); }
-      if (r.vy > 0) for (const b of box) if (b.y0 > r.y + .8 && r.y + tall + r.vy * dt > b.y0 && r.x > b.x0 - .3 && r.x < b.x1 + .3 && r.z > b.z0 - .3 && r.z < b.z1 + .3) r.vy = 0;
+      if (r.vy > 0) for (const b of box) if (b.y0 > r.y + .8 && r.y + tall + r.vy * dt > b.y0 && r.x > b.x0 - RAD + .01 && r.x < b.x1 + RAD - .01 && r.z > b.z0 - RAD + .01 && r.z < b.z1 + RAD - .01) r.vy = 0;
       r.y += r.vy * dt; const was = r.ground; r.ground = false;
       if (r.y <= floor + (r.vy <= 0 && was ? STEP : 0)) { if (!was && r.vy < -4) { r.land = clamp(-r.vy / 16, .2, 1); this.events.push({ type: 'land', who: r, hard: r.land }); } r.y = floor; r.vy = 0; r.ground = true; } // sticks to stairs on the way down
     }
@@ -469,6 +498,6 @@
     drain() { const e = this.events; this.events = []; return e; }
   }
 
-  const out = { Sim, T, GUNS, GEAR, GEARS, POWER, POWERS, MAINS, SIDES, use, ray, trace, rayHand, hitRobot, height, eye, floorAt, EYE, EYE_LOW, TALL, LOW, RAD, slab, get zone() { return Z; }, get nodes() { return nodes; } };
+  const out = { Sim, T, GUNS, TIPS, GEAR, GEARS, POWER, POWERS, MAINS, SIDES, use, ray, trace, rayHand, hitRobot, height, eye, floorAt, EYE, EYE_LOW, TALL, LOW, RAD, slab, get zone() { return Z; }, get nodes() { return nodes; } };
   if (typeof module !== 'undefined') module.exports = out; else root.SNAP = out;
 })(this);

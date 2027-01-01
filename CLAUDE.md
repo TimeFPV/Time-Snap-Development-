@@ -17,6 +17,8 @@ This folder continues a project that started in a Claude chat. **Read HANDOFF.md
 - In team battle the whole robot is the team color. Any color, picked by each team's host, or random.
 - Bright sky blue belongs to old bullets and their ghosts. During a snap the world turns black-and-white manga and only that blue stays.
 - You hold one time gear at a time. E or F picks things up; nothing is taken by walking over it, except health packs and time cores.
+- A snap dome (snap grenade, snap trigger) is a hard wall for the past: old bullets, bombs, blasts and ghosts never leave it.
+- Every bullet starts at the tip of the barrel, in every camera view.
 - Not every mode has the big time snap. In some, the past only comes back through a gadget.
 - Original designs only: no copied characters, logos or real gun brands.
 - Look: cyberpunk, Fortnite-like and GTA-like, with a little manga.
@@ -37,8 +39,12 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 
 sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
 
+Things you can see but that aren't plain boxes (awnings, peaked roofs, cloth shades, lamp posts, trunks) get their solid shape in fill() in map.js. Anything new that looks like you could stand on it needs one too.
+TIPS in sim.js says where each barrel ends. It has to match the model in weapons.js, because every bullet starts there.
+
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
+    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome
     pip install playwright opencv-python && playwright install chromium
     python3 shot.py title menu             # pictures, saved as s_*.png
     python3 shot.py js                     # ladders, demolition, pickups, every gun
