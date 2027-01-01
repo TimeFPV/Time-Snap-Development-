@@ -8,7 +8,10 @@ https://claude.ai/artifact/3AM16htzSVS6WKcyri92AJ (private, titled "Time Snap pr
 2. **Version 1.** One small map, just to test the snap. He found it fun, and asked for a design brief to take to ChatGPT (design/Time-Snap-Game-Brief.md).
 3. **Version 2.** Built from the art ChatGPT made: the robot, the 16 expressions and the five districts.
 4. **Version 3.** Five separate zones, crouch and slide, five weapons, six time gadgets, extraction, last robot running and team battle, City Run.
-5. **Version 4, the current one.** Demolition, debris physics, 14 weapons, clip reloads and shell ejection, armor, five power-ups, ladders, the title screen with a live fight, loadouts, robot customizing, team colors, deathmatch and Last Stand. **He hasn't given feedback on this version yet.** The last question to him was what feels off first: the movement, the guns, or how easily walls break.
+5. **Version 4.** Demolition, debris physics, 14 weapons, clip reloads and shell ejection, armor, five power-ups, ladders, the title screen with a live fight, loadouts, robot customizing, team colors, deathmatch and Last Stand.
+
+6. **Version 4.1.** His first feedback on version 4: he sank into a peaked roof, movement felt a little slidey, bullets didn't leave the barrel tip, and old bullets left the snap grenade's dome. All four fixed. He is gathering references for more characters; don't start those before they arrive.
+7. **Version 4.2.** His second round: ceilings and walls flickered, everything looked too pink, and enemies were hard to hit because bullets seemed to lag. Now settle() in art.js lifts surfaces that share a plane apart, the ink line is averaged over each pixel and wall stains fade with distance. The palette is a calmer late afternoon with a hazy blue-gray sky, kept dull enough that bright blue still means old bullets. Player bullets fly about three times faster (`speed` in GUNS, and `bots` is the slower speed for bots), robots are 13 cm wider for a player's new bullets (`kindness`), bots sidestep slower (`botStrafe`), and movement is smoothed between rule ticks on fast screens.
 
 ## What he likes
 The maps, the sliding, and the extraction, last robot running and team battle modes.

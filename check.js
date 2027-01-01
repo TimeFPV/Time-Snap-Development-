@@ -1,0 +1,17 @@
+// Quick checks of the rules, no browser needed: node check.js
+// 1. Nobody ends up stuck inside something solid. 2. Nothing from the past leaves a snap dome.
+const S = require('./site/sim.js'), R = (a, b) => a + Math.random() * (b - a), zones = ['neon', 'garage', 'mall', 'rust', 'plaza']; let fail = 0;
+for (const zone of zones) {
+  const s = new S.Sim({ zone, tune: { mode: 'ffa' } }), m = s.robots[0], I = s.input; s.robots.forEach((r, i) => { if (i) { r.alive = false; r.deadT = 1e9; } }); let steps = 0, inside = 0, stuck = 0;
+  const hit = () => { const h = S.height(m); return S.zone.solids.some(b => m.y < b.y1 - .37 && m.y + h > b.y0 + .02 && m.x > b.x0 - .4 && m.x < b.x1 + .4 && m.z > b.z0 - .4 && m.z < b.z1 + .4); }, floor = S.nodes.filter(n => n.ok);
+  for (const end = Date.now() + 5000; Date.now() < end;) { // run, jump, fly and get thrown about at random
+    const n = floor[Math.random() * floor.length | 0], fly = Math.random() < .5; let deep = 0; Object.assign(m, { x: n.x, y: n.y, z: n.z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, ground: true, slideT: 0, cr: 0, onLadder: null, overTop: 0, pow: fly ? { id: Math.random() < .5 ? 'jet' : 'boots', t: 9, of: 9 } : null }); I.yaw = R(-3, 3);
+    for (let i = 0; i < 360; i++) { if (i % 40 === 0) { I.yaw += R(-1, 1); I.mx = R(-1, 1); I.mz = -1; I.sprint = Math.random() < .6; I.jump = Math.random() < .6; I.crouch = Math.random() < .2; I.slide = Math.random() < .3; } if (Math.random() < .004) { m.vx += R(-14, 14); m.vz += R(-14, 14); m.vy += R(0, 8); } m.hp = 100; s.next = 99; s.step(1 / 60); steps++; if (!(m.overTop > 0) && !m.onLadder && hit()) { inside++; if (++deep === 30) stuck++; } else deep = 0; } s.events.length = 0; }
+  if (stuck) fail++; console.log(zone, 'solid world:', stuck ? `STUCK ${stuck} times` : 'ok', `(${steps} steps, ${(inside / steps * 100).toFixed(3)}% brushing something)`);
+}
+let drawn = 0, out = 0; for (const zone of zones) {
+  const s = new S.Sim({ human: false, zone, tune: { mode: 'team' } }); s.robots.forEach((r, i) => { if (i % 3 === 0) r.main = r.gun = i % 2 ? 'launcher' : 'rocket'; r.ai.tool = 1e9; });
+  for (let i = 0; i < 4200; i++) { s.step(1 / 60); s.events.length = 0; const a = s.robots[i / 200 % 12 | 0]; if (i > 1200 && i % 200 === 0 && a.alive) s.localSnap(a.x, a.y + .6, a.z, 9, a);
+    const far = (u, x, y, z) => { drawn++; if (Math.hypot(x - u.x, y - u.y, z - u.z) > u.r + 1e-6) out++; }; for (const u of s.bursts) for (const b of u.echo) if (b.d > b.in) { const d = Math.min(b.d, b.len), q = b.s; far(u, q.x + q.dx * d, q.y + q.dy * d, q.z + q.dz * d); } for (const g of s.thrown) if (g.dome) far(g.dome, g.x, g.y, g.z); }
+}
+if (out || !drawn) fail++; console.log('snap domes:', out ? `${out} OLD SHOTS GOT OUT` : 'ok', `(${drawn} positions checked)`); process.exit(fail ? 1 : 0);

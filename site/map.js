@@ -1,7 +1,7 @@
 // The five zones. Each one is its own arena: every solid thing in it, plus what to paint on the ground.
 // West is -x (the sea and the sunset), north is -z. Metres.
 (function (root) {
-  const K = { stone: 0xc79a93, mauve: 0xa9727f, plum: 0x7a4668, pink: 0xd9548a, hot: 0xc23a82, teal: 0x5f958c, cream: 0xe3bd9f, rust: 0xb4523f, orange: 0xe0703a, metal: 0x4b3645, dark: 0x35242f, crate: 0x8a5a4c, olive: 0x7d7a45, grey: 0x9b8088, sand: 0xd9a07e, white: 0xe9d6c6, wine: 0x8f2f56 };
+  const K = { stone: 0xb3a99b, mauve: 0x94887f, plum: 0x5f5b62, pink: 0xb98a74, hot: 0xa0604c, teal: 0x5f807b, cream: 0xd8cab2, rust: 0x95553f, orange: 0xbf7d4a, metal: 0x474a50, dark: 0x2e2d32, crate: 0x8a6c4f, olive: 0x747350, grey: 0x8f9091, sand: 0xc8b08c, white: 0xe3dccf, wine: 0x70443f };
   const RUBBLE = .45, WHOLE = 2.9;
   // how much each kind of thing can take before a piece of it breaks away
   const TOUGH = { wall: 120, front: 90, diner: 90, tin: 105, sill: 60, rail: 65, parapet: 150, barrier: 150, crate: 55, stall: 45, counter: 55, shelf: 40, planter: 140, hutwall: 130, ac: 60, hut: 120 };
@@ -39,7 +39,34 @@
       }
       this.breaks = this.solids.filter(b => b.max); this.breaks.forEach((b, i) => { b.id = i; b.home = [b.y0, b.y1]; });
     }
-    done() { this.split(); // then a quick look-up of the boxes near a spot
+    hide(x0, x1, z0, z1, y0, y1, kind) { const b = { x0, x1, z0, z1, y0, y1, c: K.cream, kind, hidden: true }; this.solids.push(b); return b; } // solid, but art.js already draws it some other way
+    // What goes on each front of a building: a red awning (r < .5), a shop window with a teal one (r < .8) or a door. null is a bare wall.
+    plan() {
+      let seed = 5; const Q = this.limit, rand = () => (seed = seed * 16807 % 2147483647) / 2147483647, all = this.solids; this.awnings = [];
+      const inside = s => s.x0 < Q.x1 && s.x1 > Q.x0 && s.z0 < Q.z1 && s.z1 > Q.z0, blocked = (s, n) => all.some(o => o !== s && o.y1 > s.y0 + 4 && o.y1 - o.y0 > 3 && (n === 'e' ? Math.abs(o.x0 - s.x1) < .1 : n === 'w' ? Math.abs(o.x1 - s.x0) < .1 : n === 's' ? Math.abs(o.z0 - s.z1) < .1 : Math.abs(o.z1 - s.z0) < .1) && ('ew'.includes(n) ? o.z0 < s.z1 - .5 && o.z1 > s.z0 + .5 : o.x0 < s.x1 - .5 && o.x1 > s.x0 + .5));
+      const foot = a => { const [p, q] = [a.at, a.at + ('se'.includes(a.n) ? 1.25 : -1.25)].sort((u, v) => u - v), l = [a.m - a.w / 2, a.m + a.w / 2]; return 'ns'.includes(a.n) ? [...l, p, q] : [p, q, ...l]; };
+      const clear = (a, s) => { const [x0, x1, z0, z1] = foot(a); return !all.some(o => o !== s && o.x0 < x1 && o.x1 > x0 && o.z0 < z1 && o.z1 > z0 && o.y1 > .5 && o.y0 < a.y + .5); }; // never over stairs, crates or doorways you could stand in
+      for (const s of all) {
+        if (s.kind === 'mall') for (let x = s.x0 + 2.4; x < s.x1 - 1; x += 4.4) { const a = { n: 'n', m: x, at: s.z0, w: 3.8, y: 3.3 }; if (clear(a, s)) this.awnings.push(a); } if (s.kind !== 'shop' && s.kind !== 'over') continue; const within = inside(s); s.fronts = []; s.tidy = within;
+        for (const n of within ? ['n', 's', 'e', 'w'] : s.z1 <= Q.z0 ? ['s'] : s.z0 >= Q.z1 ? ['n'] : s.x0 >= Q.x1 ? ['w'] : ['e']) { if (within && blocked(s, n)) continue;
+          const ns = 'ns'.includes(n), a0 = ns ? s.x0 : s.z0, a1 = ns ? s.x1 : s.z1, at = n === 'n' ? s.z0 : n === 's' ? s.z1 : n === 'e' ? s.x1 : s.x0, y0 = s.kind === 'over' ? s.y0 : 0, k = Math.max(1, Math.round((a1 - a0) / 3.6)), w = (a1 - a0) / k, bays = [];
+          for (let i = 0; i < k; i++) { const m = a0 + (i + .5) * w; let r = rand(); if (this.ladders.some(l => l.dir === n && Math.abs((ns ? l.x : l.z) - m) < 2.3)) r = null; else if (y0 < .1 && r < .8) { const a = { n, m, at, w: Math.min(2.5, w * .72) + (r < .5 ? .4 : .3), y: r < .5 ? 2.85 : 2.9 }; if (clear(a, s)) this.awnings.push(a); else r = .9; } bays.push(r); } s.fronts.push({ n, a0, a1, at, y0, bays }); } }
+    }
+    fill() { // everything you can see that should hold you up or stop you, but isn't one of the plain boxes
+      for (const a of this.awnings) { const o = 'se'.includes(a.n) ? 1 : -1; [[0, .42, .27], [.42, .84, .05], [.84, 1.24, -.16]].forEach(([p, q, t]) => { const [u, v] = [a.at + o * p, a.at + o * q].sort((i, j) => i - j), l = [a.m - a.w / 2, a.m + a.w / 2]; 'ns'.includes(a.n) ? this.hide(...l, u, v, a.y + t - .14, a.y + t, 'awning') : this.hide(u, v, ...l, a.y + t - .14, a.y + t, 'awning'); }); }
+      for (const s of this.blocks) {
+        const { x0, x1, z0, z1, y1 } = s, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        if (s.kind === 'stall') { const lx = x1 - x0 > z1 - z0, ex = lx ? .2 : .35, ez = lx ? .35 : .2; for (const c of s.chunks) c.lid = this.hide(c.edge[0] ? c.x0 - ex : c.x0, c.edge[1] ? c.x1 + ex : c.x1, c.edge[4] ? c.z0 - ez : c.z0, c.edge[5] ? c.z1 + ez : c.z1, 2.48, 2.62, 'awning'); } // goes when that piece of the stall goes
+        if (s.kind === 'shedroof') { // the peaked roof: thin steps that follow the slope, and the loft under it filled in
+          const h = 2.6, half = (z1 - z0) / 2 + .8, n = 20; for (let i = 0; i < n; i++) for (const e of [-1, 1]) { const a = half * i / n, b = half * (i + 1) / n, top = y1 + h * (1 - (i + .5) / n) + .12, Z = e > 0 ? [cz + a, cz + b] : [cz - b, cz - a]; this.hide(x0 - .7, x1 + .7, ...Z, top - .3, top, 'peak'); if (top - .3 > y1) this.hide(x0, x1, ...Z, y1, top - .3, 'peak'); } }
+        if (s.tidy && y1 > 7.5 && !s.walk) this.hide(x0 + .4, x1 - .4, z0 + .4, z1 - .4, y1, y1 + .5, 'peak');
+        if (s.kind === 'sign') for (const o of [-1.4, 0, 1.4]) this.hide(cx + o - .45, cx + o + .45, z1 - .45, z1 + .45, s.y0, s.y0 + 5 - Math.abs(o), 'peak');
+        if (s.kind === 'skull') { this.hide(x0 + .9, x1 - 1, z0 + .9, z1 - 1.6, y1, y1 + .4, 'peak'); } }
+      for (const [x, y, zz, w, d] of this.sails) { const nx = Math.ceil(w / 1.1), nz = Math.ceil(d / 1.1); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const u = w * ((i + .5) / nx - .5), v = d * ((j + .5) / nz - .5), h = y + u * .08 - v * .1; this.hide(x + u - w / nx / 2, x + u + w / nx / 2, zz + v - d / nz / 2, zz + v + d / nz / 2, h - .06, h + .05, 'awning'); } } // cloth shades, slightly tilted
+      for (const [x, zz, y = 0] of this.lamps) { this.hide(x - .08 - this.limit.x0 < .9 ? this.limit.x0 - .5 : x - .08, this.limit.x1 - x < .9 ? this.limit.x1 + .5 : x + .08, zz - .08, zz + .08, y, y + 3.6, 'post'); this.hide(x - .2, x + .2, zz - .2, zz + .2, y + 3.6, y + 4.2, 'post'); }
+      for (const [x, zz, y, h] of this.palms) this.hide(x - .18 - this.limit.x0 < .9 ? this.limit.x0 - .5 : x - .18, x + .18, zz - .18, zz + .18, y, y + h * .45, 'post'); // the straight part of the trunk, and no squeezing in behind the ones at the edge
+    }
+    done() { this.plan(); this.split(); this.fill(); // then a quick look-up of the boxes near a spot
       const X0 = this.limit.x0 - 10, Z0 = this.limit.z0 - 10, NX = Math.ceil((this.limit.x1 - X0 + 10) / 2), NZ = Math.ceil((this.limit.z1 - Z0 + 10) / 2), bin = Array.from({ length: NX * NZ }, () => []);
       for (const b of this.solids) for (let i = Math.max(0, Math.floor((b.x0 - 1 - X0) / 2)); i <= Math.min(NX - 1, (b.x1 + 1 - X0) / 2); i++) for (let j = Math.max(0, Math.floor((b.z0 - 1 - Z0) / 2)); j <= Math.min(NZ - 1, (b.z1 + 1 - Z0) / 2); j++) bin[j * NX + i].push(b);
       const NONE = []; this.near = (x, z) => bin[Math.floor((z - Z0) / 2) * NX + Math.floor((x - X0) / 2)] || NONE; return this; }
@@ -65,14 +92,14 @@
     z.box(-52, -48, -15, -4, 0, 7.2, 'plum', 'shop', { walk: 1 }); z.box(-45, -41, -15, -4, 0, 7.2, 'plum', 'shop', { walk: 1 }); z.box(-48, -45, -15, -4, 3.2, 7.2, 'plum', 'over', { walk: 1 });
     z.ladder(-52, -9.5, 'w', 0, 7.2); z.rail(-52, -51.75, -15, -10.2, 7.2); z.rail(-52, -51.75, -8.8, -4, 7.2); z.rail(-51.75, -41, -4.25, -4, 7.2); z.rail(-51.75, -41, -15, -14.75, 7.2); z.rail(-41.25, -41, -14.75, -4.25, 7.2); z.at(-47, -11, 2, 1.7, 1.3, 'grey', 'ac', 7.2); z.at(-43.6, -7, 1.7, 2, 1.3, 'grey', 'ac', 7.2);
     z.ladder(-28, 14, 's', 0, 3.9); z.ladder(-6, -11.6, 'e', 0, 3.9);
-    z.box(-52, -41, 4, 14, 3.2, 9, 'hot', 'over'); z.wall('x', 4, -52, -41, 0, 3.2, 'teal', [[-49.5, -46.5], [-44, -42, 1.1]]); z.wall('z', -52, 4.4, 14, 0, 3.2, 'teal', [[9.5, 11.5]]); z.wall('z', -41.4, 4.4, 14, 0, 3.2, 'teal', [[8.5, 10.7]]); z.wall('x', 13.6, -51.6, -41.4, 0, 3.2, 'teal', [[-47.2, -44.8]]);
+    z.box(-52, -41, 4, 14, 3.2, 9, 'hot', 'over'); z.at(-49.4, 6.6, 1.8, 1.6, 1.2, 'grey', 'ac', 9.5); z.at(-44, 11.2, 1.6, 1.8, 1.3, 'grey', 'ac', 9.5); z.wall('x', 4, -52, -41, 0, 3.2, 'teal', [[-49.5, -46.5], [-44, -42, 1.1]]); z.wall('z', -52, 4.4, 14, 0, 3.2, 'teal', [[9.5, 11.5]]); z.wall('z', -41.4, 4.4, 14, 0, 3.2, 'teal', [[8.5, 10.7]]); z.wall('x', 13.6, -51.6, -41.4, 0, 3.2, 'teal', [[-47.2, -44.8]]);
     z.box(-50, -47.4, 8, 8.9, 0, 1.2, 'crate', 'counter'); z.box(-45, -44.1, 7, 10.6, 0, 1.2, 'crate', 'counter');
     // east side: the covered night market, two floors, open on all sides
     for (const x of [-19.6, -13, -6.4]) for (const y of [-14.6, -9.5, -4.4]) z.at(x, y, .8, .8, 2.7, 'stone');
     z.slab(-20, -6, -15, -4, 2.7, 3, 'stone', 'roof', [[-13, -8.5, -13, -11]]); z.stairs('e', -13, -8.5, -13, -11, 9, 'cream'); z.rail(-13, -8.5, -11, -10.75, 3); z.rail(-20, -6, -4.25, -4, 3); z.rail(-20, -19.75, -15, -4.25, 3); z.rail(-20, -6, -15, -14.75, 3); z.rail(-6.25, -6, -14.75, -8, 3);
     z.at(-16.5, -7.4, 1.6, 1.6, 1.3, 'grey', 'ac', 3); z.box(-19, -16.4, -12.6, -11.6, 3, 4.1, 'stone', 'planter'); stalls(z, [[-16.4, -6.6, 2.6, 1.2], [-10, -7, 2.6, 1.2], [-17, -12.4, 1.2, 2.4]]);
     // the bathhouse: three rooms and a courtyard
-    z.box(-20, -13, 4, 14, 3.2, 8, 'mauve', 'over'); z.wall('x', 4, -20, -6, 0, 3.2, 'cream', [[-18, -16], [-11, -8]]); z.wall('z', -20, 4.4, 14, 0, 3.2, 'cream', [[7, 9, 1.1], [11, 12.8]]); z.wall('x', 13.6, -19.6, -6, 0, 3.2, 'cream', [[-15.6, -13.6], [-9.6, -7.6]]); z.wall('z', -13.2, 4.4, 13.6, 0, 3.2, 'cream', [[6, 8], [10.8, 12.4]]); z.wall('z', -6.4, 4.4, 13.6, 0, 3.2, 'cream', [[8, 10]]); z.wall('x', 9, -19.6, -13.2, 0, 3.2, 'cream', [[-17, -15.2]], 'wall', .3);
+    z.box(-20, -13, 4, 14, 3.2, 8, 'mauve', 'over'); z.at(-16.6, 10.8, 1.8, 1.6, 1.3, 'grey', 'ac', 8.5); z.wall('x', 4, -20, -6, 0, 3.2, 'cream', [[-18, -16], [-11, -8]]); z.wall('z', -20, 4.4, 14, 0, 3.2, 'cream', [[7, 9, 1.1], [11, 12.8]]); z.wall('x', 13.6, -19.6, -6, 0, 3.2, 'cream', [[-15.6, -13.6], [-9.6, -7.6]]); z.wall('z', -13.2, 4.4, 13.6, 0, 3.2, 'cream', [[6, 8], [10.8, 12.4]]); z.wall('z', -6.4, 4.4, 13.6, 0, 3.2, 'cream', [[8, 10]]); z.wall('x', 9, -19.6, -13.2, 0, 3.2, 'cream', [[-17, -15.2]], 'wall', .3);
     z.at(-9.8, 9, 2.4, 2.4, 1.1, 'stone', 'planter');
     z.box(-40, -38.4, -1.6, 1, 0, 2.7, 'hot', 'totem'); z.box(-14, -12.6, -1.2, 1.6, 0, 2.7, 'hot', 'totem');
     barriers(z, [[-27, -2.8, 3, .8], [-34.6, 2.5, 3, .8], [-47.5, 2.4, 3, .8], [-45, -2.2, 3, .8], [-54.6, -5, .8, 3], [-54.6, 6, .8, 3], [-41, 17, .8, 2], [-19, -2.6, 3, .8], [-9, 2.6, 3, .8], [-2.6, -5, .8, 3], [-2.4, 6.4, .8, 3], [-10, 16.8, .8, 2.2], [-12, -17.4, .8, 2.4]]);
