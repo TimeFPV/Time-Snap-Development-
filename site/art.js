@@ -507,8 +507,8 @@ function sky(scene) {
 // ---------- the ink pass, and the manga page during a snap ----------
 function page(gl, phone) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { samples: phone ? 2 : 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
-  const u = { c: { value: rt.texture }, d: { value: rt.depthTexture }, r: { value: new THREE.Vector2() }, k: { value: 0 }, t: { value: 0 }, rush: { value: 0 }, px: { value: 1 }, near: { value: .08 }, far: { value: 420 }, calm: { value: 0 }, fine: { value: phone ? 0 : 1 }, inv: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, sph: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, kind: { value: new Float32Array(8) } };
-  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v;uniform sampler2D c,d;uniform vec2 r;uniform float k,t,rush,px,near,far,calm,fine;uniform mat4 inv;uniform vec3 eye;uniform vec4 sph[8];uniform float kind[8];
+  const u = { c: { value: rt.texture }, d: { value: rt.depthTexture }, r: { value: new THREE.Vector2() }, k: { value: 0 }, t: { value: 0 }, rush: { value: 0 }, px: { value: 1 }, near: { value: .08 }, far: { value: 420 }, calm: { value: 0 }, fine: { value: phone ? 0 : 1 }, solo: { value: 0 }, inv: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, sph: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, kind: { value: new Float32Array(8) } };
+  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: u, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v;uniform sampler2D c,d;uniform vec2 r;uniform float k,t,rush,px,near,far,calm,fine,solo;uniform mat4 inv;uniform vec3 eye;uniform vec4 sph[8];uniform float kind[8];
     float iz(vec2 u){return (1.-texture2D(d,u).x*(1.-near/far))/near;}
     float h(float n){return fract(sin(n*91.7)*4375.5);}
     float edge(vec2 p,vec2 e){ float z=iz(p),l=iz(p-vec2(e.x,0)),q=iz(p+vec2(e.x,0)),n=iz(p+vec2(0,e.y)),b=iz(p-vec2(0,e.y)); float ed=max(abs(l+q-2.*z),abs(n+b-2.*z))/z;
@@ -516,7 +516,7 @@ function page(gl, phone) {
     void main(){ vec2 e=px*1.05/r; vec4 s=texture2D(c,v); float z=iz(v),dist=1./z;
       float line=edge(v,e); if(fine>.5){ vec2 h1=vec2(.62,.24)/r,h2=vec2(-.24,.62)/r; line=line*.28+(edge(v+h1,e)+edge(v-h1,e)+edge(v+h2,e)+edge(v-h2,e))*.18; } // the average of a few spots in the pixel, so thin lines don't crawl
       line*=mix(1.,.2,smoothstep(18.,110.,dist)); if(s.a<.005&&z<.0028)line*=.4;
-      vec3 col=mix(s.rgb,vec3(.09,.08,.1),line*.9);
+      vec3 col=mix(s.rgb,vec3(.09,.08,.1),line*.9); float body=step(texture2D(d,v).x,.99999); if(solo>.5&&body<.5)col=vec3(.09,.08,.1);
       vec2 o=v-.5; o.x*=r.x/r.y; float rad=length(o);
       float loc=0.,slow=0.,rim=0.; vec4 W=inv*vec4(v*2.-1.,texture2D(d,v).x*2.-1.,1.); vec3 wp=W.xyz/W.w,rd=normalize(wp-eye); float wl=length(wp-eye);
       for(int i=0;i<8;i++){ if(kind[i]<.5)continue; vec3 q=sph[i].xyz-eye; float R=sph[i].w,h=dot(q,rd),m2=dot(q,q)-h*h; float in_=step(distance(wp,sph[i].xyz),R); if(kind[i]<1.5)loc=max(loc,in_); else slow=max(slow,in_);
@@ -528,9 +528,15 @@ function page(gl, phone) {
         float tone=smoothstep(.62,.18,L); float a=smoothstep(.06,-.06,dot1-tone*.66); float m=L>.62?0.:L<.17?1.:a; float hatch=smoothstep(.12,.0,abs(fract((f.x+f.y)/7.)-.5)-.12)*step(L,.3)*.0; vec3 manga=mix(paper*mix(.86,1.,smoothstep(.3,.75,L)),inkc,clamp(max(m*.9,line)+hatch,0.,1.));
         float gb=s.g/max(s.b,.01),blue=smoothstep(.28,.45,s.b-s.r)*smoothstep(.4,.46,gb)*(1.-smoothstep(.88,.96,gb)); manga=mix(manga,s.rgb,blue); col=mix(col,manga,w);
         float an=atan(o.y,o.x),sl=floor(an*42.); float on=step(.62,h(sl+floor(t*14.*(1.-calm))*.37)); float len=h(sl*1.7+3.)*.25+.56-rush*.16; float sp=on*smoothstep(len,len+.22,rad)*rush*smoothstep(.5,.1,abs(fract(an*42.)-.5)); col=mix(col,inkc,sp*w*.85*(1.-blue)); }
-      col=mix(col,slow>.5?vec3(1.,.9,.6):vec3(1.),rim*.75); col*=1.-.22*smoothstep(.55,1.15,rad); gl_FragColor=vec4(col,1.);}` });
+      col=mix(col,slow>.5?vec3(1.,.9,.6):vec3(1.),rim*.75); col*=1.-.22*smoothstep(.55,1.15,rad); gl_FragColor=vec4(col,solo>.5?max(body,line*.9):1.);}` });
   const sc = new THREE.Scene(), cam = new THREE.Camera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); quad.frustumCulled = false; sc.add(quad);
-  return { u, smooth(n, fine) { u.fine.value = fine ? 1 : 0; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } }, size(w, h, p) { rt.setSize(w, h); u.r.value.set(w, h); u.px.value = Math.max(1, p); }, draw(scene, camera) { u.near.value = camera.near; u.far.value = camera.far; u.eye.value.copy(camera.position); camera.updateMatrixWorld(); u.inv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(); gl.setRenderTarget(rt); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(sc, cam); } };
+  return { u, smooth(n, fine) { u.fine.value = fine ? 1 : 0; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } }, size(w, h, p) { rt.setSize(w, h); u.r.value.set(w, h); u.px.value = Math.max(1, p); }, draw(scene, camera) { u.near.value = camera.near; u.far.value = camera.far; u.eye.value.copy(camera.position); camera.updateMatrixWorld(); u.inv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(); gl.setRenderTarget(rt); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(sc, cam); },
+    // Draws one robot again on top of the finished picture, in full color. A snap, an explosion or a passing robot can't touch it.
+    alone(scene, camera, body, lights, flash) {
+      const K = u.kind.value, was = [u.k.value, u.rush.value, K.slice(), camera.layers.mask, scene.background, gl.autoClear, gl.shadowMap.autoUpdate, gl.getClearAlpha(), flash.intensity]; for (const o of [...lights, flash]) o.layers.enable(2); body.traverse(o => o.layers.enable(2)); flash.intensity = 0;
+      u.k.value = u.rush.value = 0; K.fill(0); u.solo.value = 1; camera.layers.set(2); scene.background = null; gl.shadowMap.autoUpdate = false; gl.setClearAlpha(0);
+      gl.setRenderTarget(rt); gl.clear(); gl.render(scene, camera); gl.setRenderTarget(null); gl.autoClear = false; gl.render(sc, cam);
+      u.k.value = was[0]; u.rush.value = was[1]; K.set(was[2]); u.solo.value = 0; camera.layers.mask = was[3]; scene.background = was[4]; gl.autoClear = was[5]; gl.shadowMap.autoUpdate = was[6]; gl.setClearAlpha(was[7]); flash.intensity = was[8]; body.traverse(o => o.layers.disable(2)); } };
 }
 return { LOOK, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), ANTENNAS: Object.keys(ANTENNA), HEADS: Object.keys(HEADS), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
 })();
