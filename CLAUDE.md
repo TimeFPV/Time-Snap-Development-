@@ -12,7 +12,9 @@ This folder continues a project that started in a Claude chat. **Read HANDOFF.md
 ## Rules that are locked. Don't change them without asking
 - Only the bullets time travel. No body swapping, no rewinding players, no round restarts.
 - Nothing freezes during a snap. Hanging bullets are allowed only inside a specific gadget.
-- Every robot uses the same tall base body (art/robot): cream armor, black screen face, amber eyes, clock on the chest, one antenna on the robot's own left, five-digit hands. Color, pattern, eyes, antenna tip and expression can be customized.
+- Every robot uses the same tall base body (art/robot): cream armor, black screen face, amber eyes, clock on the chest, five-digit hands. Color, pattern, eyes, expression, antennas (single left is the default, or center, twin, offset twin) and antenna tips can be customized.
+- Head, chest, arm and leg shells may be swapped for looks only. Height, joints, hit size, chest clock, screen face and hands stay the same, and no part changes how a robot plays.
+- Armor is never drawn on the robot. Your own shows as the gray bar above your health.
 - Expressions are animated.
 - In team battle the whole robot is the team color. Any color, picked by each team's host, or random.
 - Bright sky blue belongs to old bullets and their ghosts. During a snap the world turns black-and-white manga and only that blue stays.
@@ -39,6 +41,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 | game.js | Camera, sound, controls, title screen, menus, HUD |
 
 sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
+Antennas are runs of points in ANTENNA and tips are shapes in TOPPER, both in art.js. A tip's front faces -z and its middle sits at the end of the rod.
 
 Things you can see but that aren't plain boxes (awnings, peaked roofs, cloth shades, lamp posts, trunks) get their solid shape in fill() in map.js. Anything new that looks like you could stand on it needs one too.
 TIPS in sim.js says where each barrel ends. It has to match the model in weapons.js, because every bullet starts there.

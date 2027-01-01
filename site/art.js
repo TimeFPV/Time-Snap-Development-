@@ -121,7 +121,7 @@ const add = o => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: fa
 // ---------- the robot, measured from the six-view sheet (1.85 m to the top of the head) ----------
 const LU = .27, LF = .31, SHOULDER = [.235, 1.245, 0]; // upper arm, forearm
 function robotParts(seg) {
-  const P = {}, lo = seg < 10; for (const k of ['torso', 'head', 'thigh', 'shin', 'boot', 'badge', 'upper', 'fore', 'handR', 'handL', 'armor', 'helm', 'greave', 'jet', 'spring']) P[k] = new Bag(); const { torso, head, thigh, shin, boot, badge } = P;
+  const P = {}, lo = seg < 10; for (const k of ['torso', 'head', 'thigh', 'shin', 'boot', 'badge', 'upper', 'fore', 'handR', 'handL', 'jet', 'spring']) P[k] = new Bag(); const { torso, head, thigh, shin, boot, badge } = P;
   // chest with its clock, waist with cables, hips
   torso.add(soft(.185, .175, .175, 3.4, seg + 2), C.cream, [0, 1.115, 0]); torso.rod([0, .9, 0], [0, 1, 0], .1, C.dark); torso.add(soft(.16, .085, .13, 2.8, seg), C.cream, [0, .845, 0]); torso.rod([0, 1.25, .01], [0, 1.4, .01], .075, C.dark);
   torso.box(0, 1.02, .165, .19, .16, .05, C.dark); if (!lo) for (let i = 0; i < 3; i++) torso.box(0, .975 + i * .045, .194, .12, .016, .012, C.black);
@@ -129,10 +129,9 @@ function robotParts(seg) {
     torso.add(new THREE.TorusGeometry(.062, .026, 6, lo ? 8 : 14), C.dark, [s * .165, .955, 0]); torso.add(new THREE.TorusGeometry(.05, .017, 6, lo ? 7 : 12), C.dark, [s * .07, 1.33, .07], [0, HALF, 0]); torso.add(soft(.1, .082, .095, 2.5, seg), C.cream, [s * .235, 1.248, 0]);
     if (!lo) { torso.add(soft(.016, .016, .012, 2, 6), C.dial, [s * .125, 1.225, -.15]); torso.add(soft(.016, .016, .012, 2, 6), C.dial, [s * .125, 1.225, .15]); }
     badge.add(soft(.107, .05, .102, 2.6, 10), C.trim, [s * .24, 1.302, 0]); badge.add(new THREE.CylinderGeometry(.067, .067, .012, 14), C.trim, [s * .385, 1.58, .02], [0, 0, HALF]);
-    P.armor.add(soft(.128, .072, .122, 3, 12), C.plate, [s * .25, 1.298, 0]); P.armor.box(s * .25, 1.262, 0, .264, .018, .25, C.brass); P.armor.add(soft(.05, .11, .05, 3, 10), C.plate, [s * .165, 1.12, -.12], [0, s * .4, 0]); P.armor.add(soft(.075, .062, .1, 3, 10), C.plate, [s * .13, .845, -.03], [0, 0, s * .25]);
     P.jet.add(soft(.072, .17, .075, 2.8, 12), C.trim, [s * .1, 1.12, .25]); P.jet.add(new THREE.CylinderGeometry(.04, .065, .09, 12), C.gun, [s * .1, .93, .25]); P.jet.add(new THREE.TorusGeometry(.074, .012, 6, 16), C.brass, [s * .1, 1.17, .25], [HALF, 0, 0]);
   }
-  badge.add(new THREE.TorusGeometry(.15, .02, 6, 22), C.trim, [0, 1.12, -.205]); badge.box(0, 1.215, .178, .22, .05, .012, C.trim); P.jet.box(0, 1.14, .2, .2, .16, .06, C.gun); P.armor.add(new THREE.TorusGeometry(.165, .03, 6, 26), C.plate, [0, 1.12, -.185]); P.armor.box(0, 1.16, .185, .25, .13, .03, C.plate);
+  badge.add(new THREE.TorusGeometry(.15, .02, 6, 22), C.trim, [0, 1.12, -.205]); badge.box(0, 1.215, .178, .22, .05, .012, C.trim); P.jet.box(0, 1.14, .2, .2, .16, .06, C.gun);
   torso.add(new THREE.CylinderGeometry(.158, .166, .07, lo ? 12 : 26), C.cream, [0, 1.12, -.17], [HALF, 0, 0]); torso.add(new THREE.CylinderGeometry(.128, .128, .012, lo ? 12 : 26), C.dial, [0, 1.12, -.206], [HALF, 0, 0]);
   if (!lo) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, r = .108, l = i % 3 ? .018 : .032; torso.box(Math.sin(a) * r, 1.12 + Math.cos(a) * r, -.214, .009, l, .004, C.black, [0, 0, a]); }
   // head: origin at the neck, 1.36 m up
@@ -142,8 +141,6 @@ function robotParts(seg) {
     if (!lo) { head.box(s * .384, .22, .02, .006, .014, .055, C.black); head.add(soft(.018, .018, .01, 2, 6), C.dark, [s * .18, .25, .277]); head.box(s * .15, .47, -.16, .035, .006, .008, C.black, [0, s * .5, s * .4]); }
   }
   if (!lo) for (let i = -1; i < 2; i++) head.box(i * .045, .15, .272, .02, .07, .014, C.black);
-  head.rod([-.215, .42, .03], [-.25, .475, .03], .034, C.dark); head.rod([-.245, .465, .03], [-.315, .6, .03], .018, C.dark); if (lo) head.add(soft(.058, .058, .058, 2, seg), C.cream, [-.325, .625, .03]); // one antenna, on the robot's own left
-  P.helm.add(soft(.29, .05, .25, 4, 14), C.plate, [0, .485, .01]); P.helm.box(0, .5, .01, .06, .05, .46, C.brass);
   // arms: each piece hangs down from its joint, and the wrist is a real ball that both sides cover
   P.upper.add(soft(.062, .062, .062, 2, seg - 2), C.dark, [0, 0, 0]); P.upper.rod([0, 0, 0], [0, -LU, 0], .047, C.dark, .045); P.upper.add(soft(.066, .08, .066, 2.5, seg - 2), C.cream, [0, -.12, 0]);
   P.fore.add(soft(.057, .057, .057, 2, seg - 2), C.dark, [0, 0, 0]); P.fore.add(soft(.073, .135, .073, 2.7, seg), C.cream, [0, -.15, 0]); P.fore.rod([0, -.22, 0], [0, -LF + .03, 0], .05, C.dark, .044, 10); P.fore.add(new THREE.CylinderGeometry(.054, .058, .04, 14), C.cream, [0, -LF + .035, 0]);
@@ -154,7 +151,6 @@ function robotParts(seg) {
   // legs: hip, knee, then a boot that can stay flat on the ground
   thigh.add(soft(.085, .075, .09, 2.3, seg), C.cream, [0, 0, 0]); thigh.rod([0, 0, 0], [0, -.24, 0], .066, C.dark, .062, 10); thigh.add(soft(.098, .078, .098, 2.4, seg), C.cream, [0, -.262, 0]);
   shin.add(new THREE.LatheGeometry([[.001, -.38], [.165, -.375], [.172, -.31], [.16, -.2], [.13, -.1], [.1, -.05], [.001, -.045]].map(p => new THREE.Vector2(...p)), lo ? 8 : 18), C.cream); for (const s of [-1, 1]) shin.add(new THREE.CylinderGeometry(.045, .045, .03, 10), C.dark, [s * .165, -.35, .05], [0, 0, HALF]);
-  P.greave.add(soft(.12, .13, .05, 3, 12), C.plate, [0, -.22, -.145], [.18, 0, 0]); P.greave.box(0, -.13, -.13, .16, .022, .06, C.brass);
   boot.add(soft(.2, .16, .235, 2.5, seg), C.cream, [0, -.03, -.05]); boot.add(soft(.213, .058, .27, 5, seg + 2), C.dark, [0, -.118, -.055]);
   for (let i = 0; i < 4; i++) P.spring.add(new THREE.TorusGeometry(.11 - i * .006, .016, 6, 18), i % 2 ? C.brass : C.trim, [0, -.14 - i * .012, -.05], [HALF, 0, 0]);
   return P;
@@ -165,8 +161,29 @@ const TOPPER = { ball: b => b.add(soft(.058, .058, .058, 2, 12), C.cream), star:
   bolt: b => { const s = new THREE.Shape([[.02, .11], [-.045, .01], [-.005, .01], [-.025, -.075], [.05, .03], [.008, .03]].map(p => new THREE.Vector2(...p))); b.add(new THREE.ExtrudeGeometry(s, { depth: .026, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 1 }), 0xffc45e, [0, .02, -.013]); },
   crown: b => { b.add(new THREE.CylinderGeometry(.06, .05, .05, 12, 1), C.brass, [0, .02, 0]); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; b.add(new THREE.ConeGeometry(.018, .05, 6), C.brass, [Math.cos(a) * .05, .065, Math.sin(a) * .05]); b.add(soft(.01, .01, .01, 2, 6), C.trim, [Math.cos(a) * .05, .092, Math.sin(a) * .05]); } } };
 
+Object.assign(TOPPER, { // the front of each one faces the way the robot looks (-z), and the rod ends just under the middle
+  moon: b => { const s = new THREE.Shape(); s.absarc(0, 0, .085, .75, TAU - .75, false); s.absarc(.052, 0, .0595, TAU - 1.36, 1.36, true); b.add(new THREE.ExtrudeGeometry(s, { depth: .03, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 1, curveSegments: 14 }), C.cream, [-.01, .045, .015], [0, Math.PI, .35]); for (const [x, y, q] of [[-.058, .055, .012], [-.045, .015, .009], [-.03, .09, .008]]) b.add(new THREE.CylinderGeometry(q, q, .046, 8), C.brass, [-x - .01, y, 0], [HALF, 0, 0]); b.rod([0, -.06, 0], [0, -.03, 0], .02, C.dark); },
+  clover: b => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(-.03, .02, -.062, .05, -.04, .077); s.quadraticCurveTo(-.016, .096, 0, .07); s.quadraticCurveTo(.016, .096, .04, .077); s.bezierCurveTo(.062, .05, .03, .02, 0, 0); const leaf = new THREE.ExtrudeGeometry(s, { depth: .026, bevelEnabled: true, bevelSize: .005, bevelThickness: .008, bevelSegments: 2, curveSegments: 6 }).translate(0, .006, -.013); for (let i = 0; i < 4; i++) b.add(leaf, C.cream, [0, .05, 0], [0, 0, HALF / 2 + i * HALF]); b.add(soft(.017, .017, .03, 2, 8), C.brass, [0, .05, 0]); b.rod([0, -.06, 0], [0, .03, 0], .014, C.dark); },
+  planet: b => { b.add(soft(.062, .062, .062, 2, 12), C.cream, [0, .035, 0]); b.add(new THREE.TorusGeometry(.092, .011, 6, 22), C.brass, [0, .035, 0], [HALF - .3, .28, 0], [1, 1, .8]); b.rod([0, -.06, 0], [0, -.01, 0], .018, C.dark); },
+  gem: b => { const flat = g => { g = g.toNonIndexed(); g.computeVertexNormals(); return g; }; b.add(flat(new THREE.CylinderGeometry(.045, .078, .034, 6, 1)), C.cream, [0, .077, 0]); b.add(flat(new THREE.CylinderGeometry(.078, .012, .1, 6, 1)), 0xffb52e, [0, .01, 0]); b.rod([0, -.06, 0], [0, -.03, 0], .022, C.dark); },
+  skull: b => { b.add(soft(.074, .06, .068, 2.3, 12), C.cream, [0, .05, 0]); b.add(soft(.046, .03, .04, 3, 8), C.cream, [0, -.008, -.02]); for (const q of [-1, 1]) { b.add(soft(.02, .023, .014, 2, 8), C.black, [q * .031, .042, -.059]); b.box(q * .014, -.02, -.06, .004, .022, .006, C.black); } b.add(new THREE.ConeGeometry(.009, .018, 3), C.black, [0, .012, -.064]); b.rod([0, -.06, 0], [0, -.01, .01], .018, C.dark); },
+  flame: b => { const f = (k, z) => { const s = new THREE.Shape(), p = (x, y) => [x * k, y * k]; s.moveTo(...p(0, -.005)); s.bezierCurveTo(...p(.075, -.005), ...p(.095, .06), ...p(.06, .115)); s.quadraticCurveTo(...p(.052, .09), ...p(.036, .085)); s.quadraticCurveTo(...p(.04, .14), ...p(-.012, .185)); s.quadraticCurveTo(...p(-.005, .135), ...p(-.034, .105)); s.quadraticCurveTo(...p(-.046, .115), ...p(-.05, .135)); s.bezierCurveTo(...p(-.1, .07), ...p(-.08, -.005), ...p(0, -.005)); return new THREE.ExtrudeGeometry(s, { depth: z, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 1, curveSegments: 6 }); }; b.add(f(.85, .034), 0xe8792c, [0, -.035, -.017]); b.add(f(.45, .05), 0xffc45e, [.004, -.03, -.025]); b.add(new THREE.CylinderGeometry(.035, .028, .022, 10), C.cream, [0, -.045, 0]); },
+  die: b => { b.add(new THREE.OctahedronGeometry(.088), C.cream, [0, .035, 0]); const n = 1 / Math.sqrt(3), at = (sx, sy, sz, list) => { const N = new THREE.Vector3(sx * n, sy * n, sz * n), U = new THREE.Vector3(0, 1, 0).addScaledVector(N, -N.y).normalize(), W = N.clone().cross(U), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), N)); for (const [u, w] of list) { const P = N.clone().multiplyScalar(.088 * n).addScaledVector(U, u).addScaledVector(W, w); b.add(new THREE.CylinderGeometry(.0085, .0085, .005, 8), C.black, [P.x, P.y + .035, P.z], [q.x, q.y, q.z]); } }; const A = [[0, 0]], B = [[0, .018], [0, -.018]], D = [[.022, 0], [-.012, .019], [-.012, -.019]]; at(1, 1, -1, D); at(-1, 1, -1, B); at(1, 1, 1, B); at(-1, 1, 1, A); at(1, -1, -1, A); at(-1, -1, -1, D.map(([u, w]) => [-u, w])); at(1, -1, 1, D.map(([u, w]) => [-u, w])); at(-1, -1, 1, B); b.rod([0, -.06, 0], [0, -.035, 0], .02, C.dark); },
+  hourglass: b => { for (const y of [-.042, .122]) b.add(new THREE.CylinderGeometry(.056, .056, .02, 14), C.cream, [0, y, 0]); b.add(new THREE.CylinderGeometry(.044, .009, .072, 12), C.dial, [0, .076, 0]); b.add(new THREE.CylinderGeometry(.009, .044, .072, 12), C.dial, [0, .004, 0]); b.add(new THREE.CylinderGeometry(.0335, .0105, .046, 12), 0xffb52e, [0, .065, 0]); b.add(new THREE.CylinderGeometry(.03, .0465, .026, 12), 0xffb52e, [0, -.018, 0]); for (let i = 0; i < 3; i++) { const a = HALF + i * TAU / 3; b.rod([Math.cos(a) * .049, -.04, Math.sin(a) * .049], [Math.cos(a) * .049, .12, Math.sin(a) * .049], .005, C.brass, .005, 6); } }
+});
+// Antennas. Each rod is a run of points from its foot on the head up to where the tip sits. The first rod is the robot's own left.
+const ANTENNA = {
+  left: [[[-.215, .42, .03], [-.25, .475, .03], [-.245, .465, .03], [-.315, .6, .03], [-.325, .625, .03]]],
+  center: [[[0, .47, .03], [0, .52, .03], [0, .51, .03], [0, .625, .03], [0, .65, .03]]],
+  twin: [-1, 1].map(s => [[s * .215, .42, .03], [s * .25, .475, .03], [s * .245, .465, .03], [s * .315, .6, .03], [s * .325, .625, .03]]),
+  offset: [[[-.17, .44, .03], [-.18, .505, .03], [-.18, .49, .03], [-.195, .545, .03], [-.25, .58, .03], [-.275, .64, .03], [-.285, .665, .03]], [[.2, .43, .03], [.225, .485, .03], [.222, .47, .03], [.24, .51, .03], [.285, .535, .03], [.3, .56, .03]]]
+};
+function antenna(b, kind) { // the first two points are the foot, the last one is the tip's place
+  for (const r of ANTENNA[kind]) { b.rod(r[0], r[1], .034, C.dark); for (let i = 2; i < r.length - 2; i++) { b.rod(r[i], r[i + 1], .018, C.dark); if (i > 2) b.add(soft(.0185, .0185, .0185, 2, 6), C.dark, r[i]); } } return b;
+}
+
 // ---------- paint: every robot has its own coat ----------
-const SUITLESS = { suit: 0xf0cdb0, accent: null, eye: 0xffae1c, pattern: 'plain', topper: 'ball', face: 'neutral' }, PATTERNS = ['plain', 'stripes', 'split', 'dots', 'checks', 'fade'];
+const SUITLESS = { suit: 0xf0cdb0, accent: null, eye: 0xffae1c, pattern: 'plain', antenna: 'left', topper: 'ball', topper2: 'ball', face: 'neutral' }, PATTERNS = ['plain', 'stripes', 'split', 'dots', 'checks', 'fade'];
 function coat() { const m = toon({}, { suit: 1 }); m.paint = { uS: { value: new THREE.Color(C.cream) }, uA: { value: new THREE.Color(C.trim) }, uK: { value: 0 } }; return m; }
 // ---------- faces: his sixteen drawings, brought to life by moving brows, eyes and mouth separately ----------
 const FACE = ['neutral', 'happy', 'excited', 'smug', 'angry', 'focused', 'shocked', 'afraid', 'sad', 'worried', 'confused', 'dizzy', 'pain', 'exhausted', 'laughing', 'offline'];
@@ -199,10 +216,11 @@ const HIP = [.165, .84], L1 = .262, L2 = .4, ANKLE = .178;
 const far = new Map(); // every robot part, and the simpler one used in the distance
 let G, bodyMat, gunMat, screenGeo, handGeo, bladeMat, haloMat;
 function prep(phone) {
-  const n = phone ? 11 : 14, p = robotParts(n), q = robotParts(8); G = { gun: {}, mag: {}, spin: null, topper: {} }; far.clear(); for (const k in p) { G[k] = p[k].geo(); far.set(G[k], q[k].geo()); } bodyMat = toon(); gunMat = bodyMat;
+  const n = phone ? 11 : 14, p = robotParts(n), q = robotParts(8); G = { gun: {}, mag: {}, spin: null, topper: {}, antenna: {}, skulls: {} }; far.clear(); for (const k in p) { G[k] = p[k].geo(); far.set(G[k], q[k].geo()); } bodyMat = toon(); gunMat = bodyMat;
   for (const k in WEAPONS.HOLD) { let b = new Bag(); WEAPONS.build(b, k, [0, 0, 0]); G.gun[k] = b.geo(); b = new Bag(); WEAPONS.build(b, k, [0, 0, 0], 'mag'); G.mag[k] = b.p.length ? b.geo() : null; } { const b = new Bag(); WEAPONS.build(b, 'minigun', [0, 0, 0], 'spin'); G.spin = b.geo(); }
   G.pick = {}; for (const k in G.gun) { const b = new Bag(); WEAPONS.build(b, k, [0, 0, 0]); WEAPONS.build(b, k, [0, 0, 0], 'mag'); if (k === 'minigun') b.add(G.spin, 0xffffff, [0, .05, -.26]); G.pick[k] = b.geo(); }
-  G.chest = G.torso.clone().translate(0, -1.12, 0); G.skull = G.head.clone().translate(0, -.25, 0); G.bigfoot = G.boot.clone();
+  G.chest = G.torso.clone().translate(0, -1.12, 0); G.bigfoot = G.boot.clone();
+  for (const k in ANTENNA) { G.antenna[k] = antenna(new Bag(), k).geo(); const b = new Bag(); b.add(G.head, 0xffffff); b.add(G.antenna[k], 0xffffff); G.skulls[k] = b.geo().translate(0, -.25, 0); }
   for (const k in TOPPER) { const b = new Bag(); TOPPER[k](b); G.topper[k] = b.geo(); } const bl = w => { const b = new Bag(); WEAPONS.blade(b, w); return b.geo(); }; G.blade = bl(1); G.halo = bl(3.4); bladeMat = flat({ color: 0xffa6d6 }, { id: .99 }); haloMat = add({ color: 0xff2f92, opacity: .75, side: THREE.DoubleSide });
   screenGeo = new THREE.PlaneGeometry(1, 1, 12, 8); const S = screenGeo.attributes.position; // sits on the curve of the head
   for (let i = 0; i < S.count; i++) { const x = S.getX(i) * -.445, y = S.getY(i) * .345; S.setXYZ(i, x, .235 + y, -.275 * Math.pow(Math.max(.05, 1 - Math.abs(x / .32) ** 3.7 - Math.abs((y - .015) / .245) ** 3.7), 1 / 3.7) - .006); }
@@ -236,20 +254,20 @@ const L0 = new THREE.Vector3(), L1v = new THREE.Vector3();
 class Body {
   constructor(scene) {
     this.g = new THREE.Group(); this.mat = coat(); this.face = faceMat(); const m = (geo, p, y = 0, x = 0, mat = this.mat) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, 0); o.castShadow = mat !== this.face; p.add(o); return o; }, grp = (p, y) => { const o = new THREE.Group(); o.position.y = y; p.add(o); return o; };
-    this.hips = grp(this.g, HIP[1]); this.spine = grp(this.g, HIP[1]); this.top = grp(this.spine, -HIP[1]); m(G.torso, this.top); this.badge = m(G.badge, this.top); this.head = m(G.head, this.top, 1.36); this.screen = m(screenGeo, this.head, 0, 0, this.face); this.topper = m(G.topper.ball, this.head, .625, -.325); this.topper.position.z = .03;
-    this.armor = m(G.armor, this.top, 0, 0, bodyMat); this.helm = m(G.helm, this.head, 0, 0, bodyMat); this.jet = m(G.jet, this.top, 0, 0, bodyMat); this.jet.visible = false; this.arms = new Arms(this.top, this.mat); this.arms.aim.position.y = 1.3; this.arms.aim.rotation.order = 'YXZ'; // look up or down around the robot's own shoulders, so the barrel never swings sideways
-    this.legs = [-1, 1].map(s => { const t = m(G.thigh, this.hips, 0, s * HIP[0]); t.rotation.order = 'ZXY'; t.knee = m(G.shin, t, -L1); t.greave = m(G.greave, t.knee, 0, 0, bodyMat); t.boot = m(G.boot, t.knee, -L2); t.spring = m(G.spring, t.boot, 0, 0, bodyMat); t.spring.visible = false; return t; });
+    this.hips = grp(this.g, HIP[1]); this.spine = grp(this.g, HIP[1]); this.top = grp(this.spine, -HIP[1]); this.torso = m(G.torso, this.top); this.badge = m(G.badge, this.top); this.head = m(G.head, this.top, 1.36); this.screen = m(screenGeo, this.head, 0, 0, this.face); this.antenna = m(G.antenna.left, this.head); this.tips = [0, 1].map(() => m(G.topper.ball, this.head));
+    this.jet = m(G.jet, this.top, 0, 0, bodyMat); this.jet.visible = false; this.arms = new Arms(this.top, this.mat); this.arms.aim.position.y = 1.3; this.arms.aim.rotation.order = 'YXZ'; // look up or down around the robot's own shoulders, so the barrel never swings sideways
+    this.legs = [-1, 1].map(s => { const t = m(G.thigh, this.hips, 0, s * HIP[0]); t.rotation.order = 'ZXY'; t.knee = m(G.shin, t, -L1); t.boot = m(G.boot, t.knee, -L2); t.spring = m(G.spring, t.boot, 0, 0, bodyMat); t.spring.visible = false; return t; });
     this.hands = handGeo.map(g => { const h = m(g, this.top, 1.12, 0, bodyMat); h.position.z = -.216; return h; }); Object.assign(this, { tick: Math.random() * 9, walk: Math.random() * 6, roll: 0, lean: 0, hy: 0, sl: 0, rn: 0, sq: 0, tuck: 0, k: 0, vf: 0, spin: 0, beat: Math.random() * 3, twist: 0, ld: 0 }); this.dress(SUITLESS); this.look('neutral'); scene.add(this.g);
   }
   look(name) { if (this.now === name) return; this.now = name; const i = FACE.indexOf(name); this.face.uniforms.cell.value.set((i % 4) * .25, .75 - (i >> 2) * .25); }
-  dress(o) { const p = this.mat.paint; this.wear = o; p.uS.value.set(o.suit); p.uA.value.set(o.accent ?? o.suit); p.uK.value = Math.max(0, PATTERNS.indexOf(o.pattern)); this.badge.visible = o.accent !== null && o.accent !== undefined; this.face.uniforms.tint.value.set(o.eye ?? 0xffae1c); this.topper.geometry = G.topper[o.topper] || G.topper.ball; }
+  dress(o) { const p = this.mat.paint; this.wear = o; p.uS.value.set(o.suit); p.uA.value.set(o.accent ?? o.suit); p.uK.value = Math.max(0, PATTERNS.indexOf(o.pattern)); this.badge.visible = o.accent !== null && o.accent !== undefined; this.face.uniforms.tint.value.set(o.eye ?? 0xffae1c); this.kind = ANTENNA[o.antenna] ? o.antenna : 'left'; this.antenna.geometry = G.antenna[this.kind]; this.tips.forEach((t, i) => { const rod = ANTENNA[this.kind][i]; t.visible = !!rod; if (rod) t.position.set(...rod[rod.length - 1]); t.geometry = G.topper[i ? o.topper2 : o.topper] || G.topper.ball; }); }
   xray(on, mat) { // a glowing twin of every big part, drawn only where something is in front of it
-    if (!on && !this.twins) return; if (!this.twins) this.twins = [this.top.children[0], this.head, this.arms.gun, ...this.arms.up, ...this.arms.fore, ...this.legs.flatMap(l => [l, l.knee, l.boot])].map(m => { const t = new THREE.Mesh(m.geometry, mat); t.renderOrder = 9; m.add(t); return t; }); for (const t of this.twins) { t.visible = on; if (on) t.geometry = t.parent.geometry; }
+    if (!on && !this.twins) return; if (!this.twins) this.twins = [this.torso, this.head, this.antenna, this.arms.gun, ...this.arms.up, ...this.arms.fore, ...this.legs.flatMap(l => [l, l.knee, l.boot])].map(m => { const t = new THREE.Mesh(m.geometry, mat); t.renderOrder = 9; m.add(t); return t; }); for (const t of this.twins) { t.visible = on; if (on) t.geometry = t.parent.geometry; }
   }
   hold(gun) { if (this.arms.kind === gun) return; this.arms.set(gun); this.swap = 1; }
   pose(r, dt, rewinding) {
     this.g.position.set(r.x, r.y, r.z); this.g.rotation.y = r.yaw; if (r.gun) this.hold(r.gun); if (r.slow) dt *= .4; this.tick += dt; animate(this.face.uniforms, this.now, this.tick, this.beat);
-    const pow = r.pow?.id; this.armor.visible = this.helm.visible = (r.armor || 0) > 0; this.jet.visible = pow === 'jet'; for (const l of this.legs) { l.greave.visible = (r.armor || 0) > 0; l.spring.visible = pow === 'boots'; } this.mat.paint.uS.value.set(pow === 'shell' ? 0xffc74a : this.wear.suit);
+    const pow = r.pow?.id; this.jet.visible = pow === 'jet'; for (const l of this.legs) { l.spring.visible = pow === 'boots'; } this.mat.paint.uS.value.set(pow === 'shell' ? 0xffc74a : this.wear.suit);
     const c = Math.cos(r.yaw), s = Math.sin(r.yaw), f = -s * r.vx - c * r.vz, sd = c * r.vx - s * r.vz, v = Math.hypot(f, sd), cr = r.cr || 0, sliding = r.slideT > 0, lad = !!r.onLadder;
     this.k = ease(this.k, Math.min(1, v / 3.2), dt * 12); this.sl = ease(this.sl, sliding ? 1 : 0, dt * 13); this.rn = ease(this.rn, r.run && !sliding ? 1 : 0, dt * 8); this.tuck = ease(this.tuck, r.ground || lad ? 0 : 1, dt * 11); this.ld = ease(this.ld, lad ? 1 : 0, dt * 10); if (r.land) { this.sq = r.land; r.land = 0; } this.sq = ease(this.sq, 0, dt * 7);
     // hips turn toward where the feet are going, while the chest keeps facing the target
@@ -274,7 +292,7 @@ class Body {
   }
 }
 function ghostGeo() { // one light body for the crowds of past selves
-  const p = robotParts(7), b = new Bag(), put = (g, x, y, z = 0, rot) => b.add(g, 0xffffff, [x, y, z], rot); put(p.torso.geo(), 0, 0); put(p.head.geo(), 0, 1.36); const h = WEAPONS.HOLD.rifle, W = new Bag(); WEAPONS.build(W, 'rifle', [h.at[0], 1.3 + h.at[1], h.at[2]]); put(W.geo(), 0, 0);
+  const p = robotParts(7), b = new Bag(), put = (g, x, y, z = 0, rot) => b.add(g, 0xffffff, [x, y, z], rot); put(p.torso.geo(), 0, 0); put(p.head.geo(), 0, 1.36); put(antenna(new Bag(), 'left').geo(), 0, 1.36); b.add(soft(.058, .058, .058, 2, 7), 0xffffff, [-.325, 1.985, .03]); const h = WEAPONS.HOLD.rifle, W = new Bag(); WEAPONS.build(W, 'rifle', [h.at[0], 1.3 + h.at[1], h.at[2]]); put(W.geo(), 0, 0);
   for (const s of [-1, 1]) { put(p.thigh.geo(), s * HIP[0], HIP[1]); put(p.shin.geo(), s * HIP[0], HIP[1] - L1); put(p.boot.geo(), s * HIP[0], ANKLE); const e = s > 0 ? [.38, 1.06, .04] : [-.2, 1.1, -.24], w = s > 0 ? [.27, 1.24, -.16] : [.17, 1.24, -.5]; b.egg([s * .235, 1.245, 0], e, .06, 0xffffff, 7); b.egg(e, w, .07, 0xffffff, 7); } return b.geo();
 }
 
@@ -473,5 +491,5 @@ function page(gl, phone) {
   const sc = new THREE.Scene(), cam = new THREE.Camera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); quad.frustumCulled = false; sc.add(quad);
   return { u, smooth(n, fine) { u.fine.value = fine ? 1 : 0; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } }, size(w, h, p) { rt.setSize(w, h); u.r.value.set(w, h); u.px.value = Math.max(1, p); }, draw(scene, camera) { u.near.value = camera.near; u.far.value = camera.far; u.eye.value.copy(camera.position); camera.updateMatrixWorld(); u.inv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(); gl.setRenderTarget(rt); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(sc, cam); } };
 }
-return { LOOK, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
+return { LOOK, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), ANTENNAS: Object.keys(ANTENNA), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
 })();
