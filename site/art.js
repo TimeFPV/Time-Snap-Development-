@@ -128,7 +128,7 @@ function robotParts(seg) {
   for (const s of [-1, 1]) {
     torso.add(new THREE.TorusGeometry(.062, .026, 6, lo ? 8 : 14), C.dark, [s * .165, .955, 0]); torso.add(new THREE.TorusGeometry(.05, .017, 6, lo ? 7 : 12), C.dark, [s * .07, 1.33, .07], [0, HALF, 0]); torso.add(soft(.1, .082, .095, 2.5, seg), C.cream, [s * .235, 1.248, 0]);
     if (!lo) { torso.add(soft(.016, .016, .012, 2, 6), C.dial, [s * .125, 1.225, -.15]); torso.add(soft(.016, .016, .012, 2, 6), C.dial, [s * .125, 1.225, .15]); }
-    badge.add(soft(.107, .05, .102, 2.6, 10), C.trim, [s * .24, 1.302, 0]); badge.add(new THREE.CylinderGeometry(.067, .067, .012, 14), C.trim, [s * .385, 1.58, .02], [0, 0, HALF]);
+    badge.add(soft(.107, .05, .102, 2.6, 10), C.trim, [s * .24, 1.302, 0]);
     P.jet.add(soft(.072, .17, .075, 2.8, 12), C.trim, [s * .1, 1.12, .25]); P.jet.add(new THREE.CylinderGeometry(.04, .065, .09, 12), C.gun, [s * .1, .93, .25]); P.jet.add(new THREE.TorusGeometry(.074, .012, 6, 16), C.brass, [s * .1, 1.17, .25], [HALF, 0, 0]);
   }
   badge.add(new THREE.TorusGeometry(.15, .02, 6, 22), C.trim, [0, 1.12, -.205]); badge.box(0, 1.215, .178, .22, .05, .012, C.trim); P.jet.box(0, 1.14, .2, .2, .16, .06, C.gun);
@@ -171,6 +171,48 @@ Object.assign(TOPPER, { // the front of each one faces the way the robot looks (
   die: b => { b.add(new THREE.OctahedronGeometry(.088), C.cream, [0, .035, 0]); const n = 1 / Math.sqrt(3), at = (sx, sy, sz, list) => { const N = new THREE.Vector3(sx * n, sy * n, sz * n), U = new THREE.Vector3(0, 1, 0).addScaledVector(N, -N.y).normalize(), W = N.clone().cross(U), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), N)); for (const [u, w] of list) { const P = N.clone().multiplyScalar(.088 * n).addScaledVector(U, u).addScaledVector(W, w); b.add(new THREE.CylinderGeometry(.0085, .0085, .005, 8), C.black, [P.x, P.y + .035, P.z], [q.x, q.y, q.z]); } }; const A = [[0, 0]], B = [[0, .018], [0, -.018]], D = [[.022, 0], [-.012, .019], [-.012, -.019]]; at(1, 1, -1, D); at(-1, 1, -1, B); at(1, 1, 1, B); at(-1, 1, 1, A); at(1, -1, -1, A); at(-1, -1, -1, D.map(([u, w]) => [-u, w])); at(1, -1, 1, D.map(([u, w]) => [-u, w])); at(-1, -1, 1, B); b.rod([0, -.06, 0], [0, -.035, 0], .02, C.dark); },
   hourglass: b => { for (const y of [-.042, .122]) b.add(new THREE.CylinderGeometry(.056, .056, .02, 14), C.cream, [0, y, 0]); b.add(new THREE.CylinderGeometry(.044, .009, .072, 12), C.dial, [0, .076, 0]); b.add(new THREE.CylinderGeometry(.009, .044, .072, 12), C.dial, [0, .004, 0]); b.add(new THREE.CylinderGeometry(.0335, .0105, .046, 12), 0xffb52e, [0, .065, 0]); b.add(new THREE.CylinderGeometry(.03, .0465, .026, 12), 0xffb52e, [0, -.018, 0]); for (let i = 0; i < 3; i++) { const a = HALF + i * TAU / 3; b.rod([Math.cos(a) * .049, -.04, Math.sin(a) * .049], [Math.cos(a) * .049, .12, Math.sin(a) * .049], .005, C.brass, .005, 6); } }
 });
+// ---------- heads: one shell shape each. Same neck, height and width as the first one, so nothing about hits changes ----------
+// A shell is a stack of outlines: [height, half width, how far forward, how far back]. square: how boxy the outline is, or cut: how big its flat corners are.
+function shell(levels, { square = 4, cut = 0 }, seg) {
+  const ring = [], pos = [], tri = (...a) => a.forEach(v => pos.push(...v)); if (!cut) for (let i = 0; i < seg * 4; i++) { const a = (i + .5) / (seg * 4) * TAU, c = Math.cos(a), q = Math.sin(a), k = (Math.abs(c) ** square + Math.abs(q) ** square) ** (-1 / square); ring.push([c * k, q * k]); }
+  const L = levels.map(([y, w, f, b]) => cut ? [[w, b - cut], [w - cut, b], [cut - w, b], [-w, b - cut], [-w, cut - f], [cut - w, -f], [w - cut, -f], [w, cut - f]].map(([x, z]) => [x, y, z]) : ring.map(([x, z]) => [x * w, y, z * (z < 0 ? f : b)])), n = L[0].length;
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; for (let k = 0; k + 1 < L.length; k++) { tri(L[k][i], L[k + 1][i], L[k + 1][j]); tri(L[k][i], L[k + 1][j], L[k][j]); } const t = L[L.length - 1], m = levels[0][0], h = levels[levels.length - 1][0]; tri([0, m, 0], L[0][i], L[0][j]); tri([0, h, 0], t[j], t[i]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return crease(g);
+}
+function crease(g, sharp = .8) { // round where the surface bends gently, crisp where it folds
+  const P = g.attributes.position.array, n = P.length / 9, N = [], at = new Map(), out = new Float32Array(P.length), key = i => `${Math.round(P[i] * 1e4)},${Math.round(P[i + 1] * 1e4)},${Math.round(P[i + 2] * 1e4)}`, A = new THREE.Vector3(), B = new THREE.Vector3();
+  for (let t = 0; t < n; t++) { const o = t * 9; A.set(P[o + 3] - P[o], P[o + 4] - P[o + 1], P[o + 5] - P[o + 2]); B.set(P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]); const c = A.clone().cross(B); N.push({ c, u: c.clone().normalize() }); for (let k = 0; k < 9; k += 3) { const q = key(o + k); at.has(q) ? at.get(q).push(t) : at.set(q, [t]); } }
+  for (let t = 0; t < n; t++) for (let k = 0; k < 9; k += 3) { A.set(0, 0, 0); for (const q of at.get(key(t * 9 + k))) if (N[q].u.dot(N[t].u) > sharp) A.add(N[q].c); A.normalize(); out.set([A.x, A.y, A.z], t * 9 + k); } g.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return g;
+}
+const PROBE = new THREE.Raycaster(), FEEL = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+function touch(g, from, dir) { PROBE.set(new THREE.Vector3(...from), new THREE.Vector3(...dir)); const h = PROBE.intersectObject(new THREE.Mesh(g, FEEL))[0]; return h ? h.point.toArray() : null; } // where a straight line first meets the shell
+const top = (g, x, z) => touch(g, [x, 2, z], [0, -1, 0])?.[1] ?? .4, back = (g, x, y) => touch(g, [x, y, 2], [0, 0, -1])?.[2] ?? .2, side = (g, q, y, z) => Math.abs(touch(g, [q * 2, y, z], [-q, 0, 0])?.[0] ?? .2);
+const vents = (b, g) => { for (let i = -1; i < 2; i++) b.box(i * .045, .15, back(g, i * .045, .15) - .002, .02, .07, .014, C.black); }, screw = (b, x, y, z, rot) => b.add(soft(.014, .014, .007, 2, 6), C.dark, [x, y, z], rot);
+// screen: [width, height, middle, how much narrower at the bottom]. feet: how close together the antennas stand. ears: what the second color paints
+const HEADS = {
+  classic: { screen: [.445, .345, .235, 0], feet: 1, ears: b => { for (const q of [-1, 1]) b.add(new THREE.CylinderGeometry(.067, .067, .012, 14), C.trim, [q * .385, .22, .02], [0, 0, HALF]); } },
+  scout: { screen: [.43, .32, .25, .17], feet: .86, square: 5, levels: [[.005, .15, .19, .13], [.018, .19, .232, .165], [.045, .2, .258, .18], [.3, .318, .272, .262], [.335, .324, .272, .27], [.37, .318, .27, .272], [.45, .262, .25, .25], [.482, .222, .222, .22], [.495, .165, .17, .165]],
+    add(b, g, lo) { vents(b, g); for (const q of [-1, 1]) { const at = (y, z) => [q * side(g, q, y, z), y, z], tilt = -q * .39; b.add(soft(.016, .078, .062, 4, 8), C.dark, at(.235, -.01), [0, 0, tilt]); if (!lo) { for (let i = 0; i < 4; i++) { const p = at(.19 + i * .031, -.01); b.box(p[0] + q * .016, p[1] - .004, p[2], .008, .011, .072 + i * .008, C.black, [0, 0, tilt]); } screw(b, q * .2, .1, back(g, q * .2, .1)); screw(b, q * .26, .34, back(g, q * .26, .34)); } } },
+    ears: (b, g) => { for (const q of [-1, 1]) b.add(soft(.0125, .095, .079, 4, 8), C.trim, [q * side(g, q, .235, -.01), .235, -.01], [0, 0, -q * .39]); } },
+  brawler: { screen: [.43, .325, .245, 0], feet: 1, cut: .085, levels: [[.005, .225, .225, .2], [.085, .305, .268, .258], [.405, .305, .268, .258], [.49, .225, .225, .2]],
+    add(b, g, lo) { vents(b, g); const big = HEADS.brawler.levels.map(([y, w, f, k], i) => [y + (i < 2 ? -.01 : .008), w + .012, f + .012, k + .012]), full = shell(big, { cut: .085 }, 0); // the corner caps are a slightly bigger shell with only its corners kept
+      for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const c = full.clone(), P = c.attributes.position; for (let i = 0; i < P.count; i++) P.setXYZ(i, x * Math.max(x * P.getX(i), .19), .247 + y * Math.max(y * (P.getY(i) - .247), .125), z * Math.max(z * P.getZ(i), .13)); b.add(crease(c), C.dark, [0, 0, 0]); if (!lo) b.add(soft(.016, .016, .007, 2, 6), C.steel, [x * .228, .247 + y * .146, z < 0 ? -.281 : .271]); }
+      for (const q of [-1, 1]) { b.add(new THREE.CylinderGeometry(.088, .1, .05, lo ? 10 : 18), C.cream, [q * .325, .235, .01], [0, 0, -q * HALF]); b.add(new THREE.CylinderGeometry(.07, .078, .03, lo ? 8 : 16), C.dark, [q * .358, .235, .01], [0, 0, -q * HALF]); if (!lo) for (const y of [-.02, .02]) b.box(q * .373, .235 + y, .01, .006, .014, .07, C.black); } },
+    ears: b => { for (const q of [-1, 1]) b.add(new THREE.CylinderGeometry(.089, .089, .014, 18), C.trim, [q * .347, .235, .01], [0, 0, HALF]); } },
+  courier: { screen: [.39, .345, .24, .05], feet: .74, square: 4.5, levels: [[.005, .15, .2, .15], [.016, .19, .24, .19], [.045, .22, .264, .222], [.12, .236, .274, .25], [.3, .243, .274, .262], [.38, .24, .27, .25], [.44, .224, .255, .215], [.478, .19, .225, .165], [.495, .13, .17, .1]],
+    add(b, g, lo) { vents(b, g); for (const q of [-1, 1]) { b.add(new THREE.CylinderGeometry(.088, .1, .05, lo ? 10 : 18), C.cream, [q * .255, .235, .01], [0, 0, -q * HALF]); b.add(new THREE.CylinderGeometry(.064, .066, .03, lo ? 8 : 16), C.dark, [q * .277, .235, .01], [0, 0, -q * HALF]); if (lo) continue; b.box(q * .293, .235, .01, .006, .014, .07, C.black); screw(b, q * .18, .2, back(g, q * .18, .2));
+      for (const line of [[[.46, -.075], [.42, -.055], [.38, -.035], [.33, -.01]], [[.14, .0], [.1, -.03], [.06, -.06], [.03, -.08]]]) { const pts = line.map(([y, z]) => [q * side(g, q, y, z), y, z]); for (let i = 1; i < pts.length; i++) b.rod(pts[i - 1], pts[i], .0045, C.black, .0045, 5); } } }, // the seams of the side panels
+    ears: b => { for (const q of [-1, 1]) b.add(new THREE.CylinderGeometry(.08, .08, .014, 18), C.trim, [q * .275, .235, .01], [0, 0, HALF]); } }
+};
+function glass(g, [w, h, y0, taper]) { // the face, laid onto the front of a shell
+  const s = new THREE.PlaneGeometry(1, 1, 12, 8), S = s.attributes.position; for (let i = 0; i < S.count; i++) { const v = S.getY(i), x = S.getX(i) * -w * (1 - taper * (.5 - v)), y = y0 + v * h; S.setXYZ(i, x, y, (touch(g, [x, y, -2], [0, 0, 1])?.[2] ?? -.2) - .007); } return s;
+}
+function heads(n, low) { // every head: its shell with details, the face on it, its second color parts and its antennas
+  const H = { classic: { geo: G.head, screen: screenGeo, lift: () => 0 } };
+  for (const k in HEADS) { const d = HEADS[k], h = H[k] ||= {}; if (d.levels) { const g = shell(d.levels, d, n), b = new Bag(), l = new Bag(), q = shell(d.levels, d, low); b.add(g, C.cream); d.add(b, g, false); l.add(q, C.cream); d.add(l, q, true); h.geo = b.geo(); far.set(h.geo, l.geo()); h.screen = glass(g, d.screen); h.lift = ([x, , z]) => top(g, x * d.feet, z) - top(G.head, x, z); h.g = g; }
+    const e = new Bag(); d.ears(e, h.g); h.ears = e.geo(); h.dead = h.screen.clone().translate(0, -.25, 0); h.rods = {}; h.antenna = {}; h.skull = {};
+    for (const a in ANTENNA) { h.rods[a] = ANTENNA[a].map(r => { const up = h.lift(r[0]); return r.map(([x, y, z]) => [x * d.feet, y + up, z]); }); h.antenna[a] = antenna(new Bag(), h.rods[a]).geo(); const b = new Bag(); b.add(h.geo, 0xffffff); b.add(h.antenna[a], 0xffffff); h.skull[a] = b.geo().translate(0, -.25, 0); } } return H;
+}
 // Antennas. Each rod is a run of points from its foot on the head up to where the tip sits. The first rod is the robot's own left.
 const ANTENNA = {
   left: [[[-.215, .42, .03], [-.25, .475, .03], [-.245, .465, .03], [-.315, .6, .03], [-.325, .625, .03]]],
@@ -178,12 +220,12 @@ const ANTENNA = {
   twin: [-1, 1].map(s => [[s * .215, .42, .03], [s * .25, .475, .03], [s * .245, .465, .03], [s * .315, .6, .03], [s * .325, .625, .03]]),
   offset: [[[-.17, .44, .03], [-.18, .505, .03], [-.18, .49, .03], [-.195, .545, .03], [-.25, .58, .03], [-.275, .64, .03], [-.285, .665, .03]], [[.2, .43, .03], [.225, .485, .03], [.222, .47, .03], [.24, .51, .03], [.285, .535, .03], [.3, .56, .03]]]
 };
-function antenna(b, kind) { // the first two points are the foot, the last one is the tip's place
-  for (const r of ANTENNA[kind]) { b.rod(r[0], r[1], .034, C.dark); for (let i = 2; i < r.length - 2; i++) { b.rod(r[i], r[i + 1], .018, C.dark); if (i > 2) b.add(soft(.0185, .0185, .0185, 2, 6), C.dark, r[i]); } } return b;
+function antenna(b, rods) { // the first two points are the foot, the last one is the tip's place
+  for (const r of rods) { b.rod(r[0], r[1], .034, C.dark); for (let i = 2; i < r.length - 2; i++) { b.rod(r[i], r[i + 1], .018, C.dark); if (i > 2) b.add(soft(.0185, .0185, .0185, 2, 6), C.dark, r[i]); } } return b;
 }
 
 // ---------- paint: every robot has its own coat ----------
-const SUITLESS = { suit: 0xf0cdb0, accent: null, eye: 0xffae1c, pattern: 'plain', antenna: 'left', topper: 'ball', topper2: 'ball', face: 'neutral' }, PATTERNS = ['plain', 'stripes', 'split', 'dots', 'checks', 'fade'];
+const SUITLESS = { suit: 0xf0cdb0, accent: null, eye: 0xffae1c, pattern: 'plain', head: 'classic', antenna: 'left', topper: 'ball', topper2: 'ball', face: 'neutral' }, PATTERNS = ['plain', 'stripes', 'split', 'dots', 'checks', 'fade'];
 function coat() { const m = toon({}, { suit: 1 }); m.paint = { uS: { value: new THREE.Color(C.cream) }, uA: { value: new THREE.Color(C.trim) }, uK: { value: 0 } }; return m; }
 // ---------- faces: his sixteen drawings, brought to life by moving brows, eyes and mouth separately ----------
 const FACE = ['neutral', 'happy', 'excited', 'smug', 'angry', 'focused', 'shocked', 'afraid', 'sad', 'worried', 'confused', 'dizzy', 'pain', 'exhausted', 'laughing', 'offline'];
@@ -197,7 +239,7 @@ const faceMat = () => new THREE.ShaderMaterial({ uniforms: { map: { value: atlas
     if(a.w<1.&&abs(q.x-.5)<mw+.03&&q.y>a.w-.03){vec2 c=vec2(.5,(a.w+.93)*.5);s=c+(q-c-vec2(0.,mouth.y))/vec2(mouth.z,mouth.x);if(part(s)!=2)s=vec2(-1.);}
     else if(q.y<a.x+brow*step(0.,brow)){s=q-vec2(0.,brow);if(part(s)!=0)s=vec2(-1.);}
     else{float sd=q.x<.5?-1.:1.;vec2 c=vec2(.5+sd*a.y,a.z);vec2 d=q-c-eye.xy;float r=eye.w*sd;d*=vec2(1.19,1.);d=mat2(cos(r),-sin(r),sin(r),cos(r))*d;d/=vec2(1.19,1.);d.y/=max(.06,eye.z);s=c+d;if(part(s)!=1||(s.x-.5)*sd<0.)s=vec2(-1.);}
-    vec3 col=s.x<-.5?dark:at(s).rgb;float m=smoothstep(.2,.55,col.r);col=mix(max(col,dark*.8),tint*(.35+col.r*.75)*glow,m);gl_FragColor=vec4(col,.02);}` });
+    vec3 col=s.x<-.5?dark:at(s).rgb;float m=smoothstep(.2,.55,col.r)*(1.-smoothstep(.3,.5,col.b/max(col.r,.01)));col=mix(s.x<-.5||col.r<.2?max(col,dark*.8):mix(max(col,dark*.8),dark,smoothstep(.3,.5,col.b/col.r)),tint*(.35+col.r*.75)*glow,m);gl_FragColor=vec4(col,.02);}` });
 function animate(u, name, t, k) { // k is a personal rhythm, so a crowd never blinks together
   const s = Math.sin, a = MAPS[name]; u.a.value.set(a[0], a[1], a[2], a[3]); u.mw.value = a[4]; const E = u.eye.value, M = u.mouth.value; E.set(0, 0, 1, 0); M.set(1, 0, 1); u.brow.value = 0; u.glow.value = 1;
   const b = (t * .9 + k) % 3.4, blink = b < .16 ? Math.abs(b / .08 - 1) : 1, look = Math.floor((t + k) / 1.7) % 4, gaze = [0, .03, 0, -.03][look];
@@ -216,15 +258,14 @@ const HIP = [.165, .84], L1 = .262, L2 = .4, ANKLE = .178;
 const far = new Map(); // every robot part, and the simpler one used in the distance
 let G, bodyMat, gunMat, screenGeo, handGeo, bladeMat, haloMat;
 function prep(phone) {
-  const n = phone ? 11 : 14, p = robotParts(n), q = robotParts(8); G = { gun: {}, mag: {}, spin: null, topper: {}, antenna: {}, skulls: {} }; far.clear(); for (const k in p) { G[k] = p[k].geo(); far.set(G[k], q[k].geo()); } bodyMat = toon(); gunMat = bodyMat;
+  const n = phone ? 11 : 14, p = robotParts(n), q = robotParts(8); G = { gun: {}, mag: {}, spin: null, topper: {} }; far.clear(); for (const k in p) { G[k] = p[k].geo(); far.set(G[k], q[k].geo()); } bodyMat = toon(); gunMat = bodyMat;
   for (const k in WEAPONS.HOLD) { let b = new Bag(); WEAPONS.build(b, k, [0, 0, 0]); G.gun[k] = b.geo(); b = new Bag(); WEAPONS.build(b, k, [0, 0, 0], 'mag'); G.mag[k] = b.p.length ? b.geo() : null; } { const b = new Bag(); WEAPONS.build(b, 'minigun', [0, 0, 0], 'spin'); G.spin = b.geo(); }
   G.pick = {}; for (const k in G.gun) { const b = new Bag(); WEAPONS.build(b, k, [0, 0, 0]); WEAPONS.build(b, k, [0, 0, 0], 'mag'); if (k === 'minigun') b.add(G.spin, 0xffffff, [0, .05, -.26]); G.pick[k] = b.geo(); }
   G.chest = G.torso.clone().translate(0, -1.12, 0); G.bigfoot = G.boot.clone();
-  for (const k in ANTENNA) { G.antenna[k] = antenna(new Bag(), k).geo(); const b = new Bag(); b.add(G.head, 0xffffff); b.add(G.antenna[k], 0xffffff); G.skulls[k] = b.geo().translate(0, -.25, 0); }
   for (const k in TOPPER) { const b = new Bag(); TOPPER[k](b); G.topper[k] = b.geo(); } const bl = w => { const b = new Bag(); WEAPONS.blade(b, w); return b.geo(); }; G.blade = bl(1); G.halo = bl(3.4); bladeMat = flat({ color: 0xffa6d6 }, { id: .99 }); haloMat = add({ color: 0xff2f92, opacity: .75, side: THREE.DoubleSide });
   screenGeo = new THREE.PlaneGeometry(1, 1, 12, 8); const S = screenGeo.attributes.position; // sits on the curve of the head
   for (let i = 0; i < S.count; i++) { const x = S.getX(i) * -.445, y = S.getY(i) * .345; S.setXYZ(i, x, .235 + y, -.275 * Math.pow(Math.max(.05, 1 - Math.abs(x / .32) ** 3.7 - Math.abs((y - .015) / .245) ** 3.7), 1 / 3.7) - .006); }
-  const h = new Bag(); h.box(0, .04, 0, .011, .08, .006, C.black); handGeo = [h.geo()]; const m = new Bag(); m.box(0, .03, 0, .014, .06, .006, C.black); handGeo.push(m.geo());
+  const h = new Bag(); h.box(0, .04, 0, .011, .08, .006, C.black); handGeo = [h.geo()]; const m = new Bag(); m.box(0, .03, 0, .014, .06, .006, C.black); handGeo.push(m.geo()); G.heads = heads(n >> 1, 4);
 }
 const ease = (a, b, k) => a + (b - a) * Math.min(1, k), clampA = (v, m) => Math.max(-m, Math.min(m, v)), turnA = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
@@ -254,13 +295,13 @@ const L0 = new THREE.Vector3(), L1v = new THREE.Vector3();
 class Body {
   constructor(scene) {
     this.g = new THREE.Group(); this.mat = coat(); this.face = faceMat(); const m = (geo, p, y = 0, x = 0, mat = this.mat) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, 0); o.castShadow = mat !== this.face; p.add(o); return o; }, grp = (p, y) => { const o = new THREE.Group(); o.position.y = y; p.add(o); return o; };
-    this.hips = grp(this.g, HIP[1]); this.spine = grp(this.g, HIP[1]); this.top = grp(this.spine, -HIP[1]); this.torso = m(G.torso, this.top); this.badge = m(G.badge, this.top); this.head = m(G.head, this.top, 1.36); this.screen = m(screenGeo, this.head, 0, 0, this.face); this.antenna = m(G.antenna.left, this.head); this.tips = [0, 1].map(() => m(G.topper.ball, this.head));
+    this.hips = grp(this.g, HIP[1]); this.spine = grp(this.g, HIP[1]); this.top = grp(this.spine, -HIP[1]); this.torso = m(G.torso, this.top); this.badge = m(G.badge, this.top); this.head = m(G.head, this.top, 1.36); this.screen = m(screenGeo, this.head, 0, 0, this.face); this.ears = m(G.heads.classic.ears, this.head); this.antenna = m(G.heads.classic.antenna.left, this.head); this.tips = [0, 1].map(() => m(G.topper.ball, this.head));
     this.jet = m(G.jet, this.top, 0, 0, bodyMat); this.jet.visible = false; this.arms = new Arms(this.top, this.mat); this.arms.aim.position.y = 1.3; this.arms.aim.rotation.order = 'YXZ'; // look up or down around the robot's own shoulders, so the barrel never swings sideways
     this.legs = [-1, 1].map(s => { const t = m(G.thigh, this.hips, 0, s * HIP[0]); t.rotation.order = 'ZXY'; t.knee = m(G.shin, t, -L1); t.boot = m(G.boot, t.knee, -L2); t.spring = m(G.spring, t.boot, 0, 0, bodyMat); t.spring.visible = false; return t; });
     this.hands = handGeo.map(g => { const h = m(g, this.top, 1.12, 0, bodyMat); h.position.z = -.216; return h; }); Object.assign(this, { tick: Math.random() * 9, walk: Math.random() * 6, roll: 0, lean: 0, hy: 0, sl: 0, rn: 0, sq: 0, tuck: 0, k: 0, vf: 0, spin: 0, beat: Math.random() * 3, twist: 0, ld: 0 }); this.dress(SUITLESS); this.look('neutral'); scene.add(this.g);
   }
   look(name) { if (this.now === name) return; this.now = name; const i = FACE.indexOf(name); this.face.uniforms.cell.value.set((i % 4) * .25, .75 - (i >> 2) * .25); }
-  dress(o) { const p = this.mat.paint; this.wear = o; p.uS.value.set(o.suit); p.uA.value.set(o.accent ?? o.suit); p.uK.value = Math.max(0, PATTERNS.indexOf(o.pattern)); this.badge.visible = o.accent !== null && o.accent !== undefined; this.face.uniforms.tint.value.set(o.eye ?? 0xffae1c); this.kind = ANTENNA[o.antenna] ? o.antenna : 'left'; this.antenna.geometry = G.antenna[this.kind]; this.tips.forEach((t, i) => { const rod = ANTENNA[this.kind][i]; t.visible = !!rod; if (rod) t.position.set(...rod[rod.length - 1]); t.geometry = G.topper[i ? o.topper2 : o.topper] || G.topper.ball; }); }
+  dress(o) { const p = this.mat.paint; this.wear = o; p.uS.value.set(o.suit); p.uA.value.set(o.accent ?? o.suit); p.uK.value = Math.max(0, PATTERNS.indexOf(o.pattern)); this.badge.visible = this.ears.visible = o.accent !== null && o.accent !== undefined; this.face.uniforms.tint.value.set(o.eye ?? 0xffae1c); this.kind = ANTENNA[o.antenna] ? o.antenna : 'left'; const H = this.shape = G.heads[o.head] || G.heads.classic; this.head.geometry = H.geo; this.screen.geometry = H.screen; this.ears.geometry = H.ears; this.antenna.geometry = H.antenna[this.kind]; this.tips.forEach((t, i) => { const rod = H.rods[this.kind][i]; t.visible = !!rod; if (rod) t.position.set(...rod[rod.length - 1]); t.geometry = G.topper[i ? o.topper2 : o.topper] || G.topper.ball; }); }
   xray(on, mat) { // a glowing twin of every big part, drawn only where something is in front of it
     if (!on && !this.twins) return; if (!this.twins) this.twins = [this.torso, this.head, this.antenna, this.arms.gun, ...this.arms.up, ...this.arms.fore, ...this.legs.flatMap(l => [l, l.knee, l.boot])].map(m => { const t = new THREE.Mesh(m.geometry, mat); t.renderOrder = 9; m.add(t); return t; }); for (const t of this.twins) { t.visible = on; if (on) t.geometry = t.parent.geometry; }
   }
@@ -292,7 +333,7 @@ class Body {
   }
 }
 function ghostGeo() { // one light body for the crowds of past selves
-  const p = robotParts(7), b = new Bag(), put = (g, x, y, z = 0, rot) => b.add(g, 0xffffff, [x, y, z], rot); put(p.torso.geo(), 0, 0); put(p.head.geo(), 0, 1.36); put(antenna(new Bag(), 'left').geo(), 0, 1.36); b.add(soft(.058, .058, .058, 2, 7), 0xffffff, [-.325, 1.985, .03]); const h = WEAPONS.HOLD.rifle, W = new Bag(); WEAPONS.build(W, 'rifle', [h.at[0], 1.3 + h.at[1], h.at[2]]); put(W.geo(), 0, 0);
+  const p = robotParts(7), b = new Bag(), put = (g, x, y, z = 0, rot) => b.add(g, 0xffffff, [x, y, z], rot); put(p.torso.geo(), 0, 0); put(p.head.geo(), 0, 1.36); put(antenna(new Bag(), ANTENNA.left).geo(), 0, 1.36); b.add(soft(.058, .058, .058, 2, 7), 0xffffff, [-.325, 1.985, .03]); const h = WEAPONS.HOLD.rifle, W = new Bag(); WEAPONS.build(W, 'rifle', [h.at[0], 1.3 + h.at[1], h.at[2]]); put(W.geo(), 0, 0);
   for (const s of [-1, 1]) { put(p.thigh.geo(), s * HIP[0], HIP[1]); put(p.shin.geo(), s * HIP[0], HIP[1] - L1); put(p.boot.geo(), s * HIP[0], ANKLE); const e = s > 0 ? [.38, 1.06, .04] : [-.2, 1.1, -.24], w = s > 0 ? [.27, 1.24, -.16] : [.17, 1.24, -.5]; b.egg([s * .235, 1.245, 0], e, .06, 0xffffff, 7); b.egg(e, w, .07, 0xffffff, 7); } return b.geo();
 }
 
@@ -491,5 +532,5 @@ function page(gl, phone) {
   const sc = new THREE.Scene(), cam = new THREE.Camera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); quad.frustumCulled = false; sc.add(quad);
   return { u, smooth(n, fine) { u.fine.value = fine ? 1 : 0; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } }, size(w, h, p) { rt.setSize(w, h); u.r.value.set(w, h); u.px.value = Math.max(1, p); }, draw(scene, camera) { u.near.value = camera.near; u.far.value = camera.far; u.eye.value.copy(camera.position); camera.updateMatrixWorld(); u.inv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(); gl.setRenderTarget(rt); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(sc, cam); } };
 }
-return { LOOK, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), ANTENNAS: Object.keys(ANTENNA), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
+return { LOOK, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), ANTENNAS: Object.keys(ANTENNA), HEADS: Object.keys(HEADS), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
 })();
