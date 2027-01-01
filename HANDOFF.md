@@ -20,6 +20,14 @@ https://claude.ai/artifact/3AM16htzSVS6WKcyri92AJ (private, titled "Time Snap pr
 13. **Version 4.9, robot viewer and three new arms.** On the My robot tab, also while paused, the robot has no gun and its arms hang down. Drag turns it and tilts the view, the wheel or a pinch zooms, and Reset view goes back. The gun stays on the Loadout tab. Arms: Piston, Guard and Aero beside Classic, matching or a different left and right, for looks only, also in first person. Time wants the bots to wear mixed parts once all the body parts are in.
 14. **Version 5.0, three new legs.** Tread, Speed and Forge beside Classic, matching or a different left and right, for looks only. That was the last body part.
 15. **Version 5.1, bots in mixed parts.** Every match deals the bots new parts, no two with the same set, and their paint shifts too. In team battle only the parts differ. My robot has Random, Undo and Reset; the expression stays as it is for Random and Reset. That finishes the robot parts plan. With 11 robots in view the game makes about 200 draw calls instead of 113; not measured on a real graphics card.
+16. **Version 5.2, ghost names.** Nearby ghosts in plain sight carry the name of whoever fired (ghostTags() in game.js), white for your own. Death messages and the kill list say whose ghost it was, how long ago, and who brought it back with time gear. No rules changed.
+
+## Agreed for later, not built yet (1 January 2027)
+Time wants these. Each step still needs its own plan and okay:
+1. Online play with friends through PeerJS, 2 to 8 players, one hosts and shares a room code.
+2. All five zones joined into one city around the clock.
+3. Battle royale on it: the circle starts at the clock and spreads outward. Inside it ghosts from this match and from earlier matches fire again. Solos, duos, trios and squads. Teammates' ghosts hurt you only in this mode; everywhere else they stay harmless.
+4. Battle royale online.
 
 ## What he likes
 The maps, the sliding, and the extraction, last robot running and team battle modes.

@@ -181,9 +181,10 @@ $('title').onclick = start; $('title').querySelector('b').textContent = phone ? 
 function pause() { if (mode !== 'play') return; mode = 'pause'; tab = 'pause'; show('menu', true); show('hud', false); draw(true); mouse = false; for (const k in key) key[k] = false; }
 $('restart').onclick = e => { e.stopPropagation(); if (run && !me?.alive) run = null; play(); }; $('tomenu').onclick = e => { e.stopPropagation(); finish(); };
 const aGun = g => g === 'smg' ? 'an SMG' : g === 'knife' ? 'a laser knife' : `a ${GUNS[g]?.name.toLowerCase()}`;
+const ghostName = (r, own) => r.human ? own ? 'Your own ghost' : 'Your ghost' : own ? `${r.name}'s own ghost` : `${r.name}'s ghost`; // whose old shot it was
 function deathLine(d) {
-  const age = Math.max(1, Math.round(d.age)), ago = `${plural(age, 'second')} ago`; if (d.gun === 'car') return d.by === d.who ? 'You were too close to that car.' : `${d.by.name} blew up a car next to you.`; if (d.knife) return `${d.by.name} got you with a laser knife.`; if (d.tool) return d.by === d.who ? `Your own time gear brought back a shot from ${ago}.` : `${d.by.name}'s time gear brought back a shot from ${ago}.`;
-  if (d.by === d.who) return d.echo ? `You ran into a shot you fired ${ago}.` : 'You blew yourself up.'; if (d.echo) return `${d.by.name} fired that ${ago}${d.dead ? ', and was already scrap when it hit you' : ''}.`; return `${d.by.name} got you with ${aGun(d.gun)}.`;
+  const age = Math.max(1, Math.round(d.age)); if (d.gun === 'car') return d.by === d.who ? 'You were too close to that car.' : `${d.by.name} blew up a car next to you.`; if (d.knife) return `${d.by.name} got you with a laser knife.`;
+  if (d.echo) return `${ghostName(d.first, d.first === d.who)} got you, from ${plural(age, 'second')} ago.${d.tool ? ` ${d.by.name} brought it back with time gear.` : d.dead ? ` ${d.by.name} was already scrap.` : ''}`; if (d.by === d.who) return 'You blew yourself up.'; return `${d.by.name} got you with ${aGun(d.gun)}.`;
 }
 function finish() {
   const out = me?.out, tm = team(), M = sim.T.mode, won = M === 'stand' ? false : tm ? sim.over && sim.wonBy === 0 : M === 'ffa' ? sim.over && sim.top === me : sim.over && (me?.alive || out), ex = M === 'extract', last = run && run.i === 2, waves = Math.max(0, sim.wave - 1); if (!me) return;
@@ -195,7 +196,7 @@ function finish() {
   result = { title, say, btn, stats }; toMenu();
 }
 function call(t, p, s) { $('callT').textContent = t; $('callP').textContent = p; $('call').style.opacity = 1; callT = s; }
-function feed(e) { const age = Math.max(1, Math.round(e.age)); line(e.by === e.who ? `${e.who.name} hit ${e.who.human ? 'yourself' : 'itself'}${e.echo ? `, ${age}s late` : ''}` : `${e.by.name} > ${e.who.name}${e.echo ? `, ${age}s late` : e.knife ? ', knife' : e.boom ? ', blown up' : e.head ? ', headshot' : ''}`, e.echo ? 'past' : ''); }
+function feed(e) { const age = Math.max(1, Math.round(e.age)); line(e.echo && e.gun !== 'car' ? `${ghostName(e.first, e.first === e.who)} > ${e.who.name}, ${age}s ago${e.tool && e.by !== e.first ? `, brought back by ${e.by.human ? 'you' : e.by.name}` : ''}` : e.by === e.who ? `${e.who.name} hit ${e.who.human ? 'yourself' : 'itself'}` : `${e.by.name} > ${e.who.name}${e.knife ? ', knife' : e.boom ? ', blown up' : e.head ? ', headshot' : ''}`, e.echo ? 'past' : ''); }
 function line(text, kind) { const d = document.createElement('div'); d.textContent = text; d.className = kind; $('feed').prepend(d); while ($('feed').children.length > (phone ? 3 : 6)) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 6500); }
 
 // ---------- casings, dropped magazines, and robots coming apart ----------
@@ -383,7 +384,7 @@ function frame(dt, t) {
   flying.forEach((m, i) => { const g = sim.thrown[i]; m.visible = !!g; if (g) { m.geometry = GEARGEO[g.kind === 'bomb' && g.old ? 'oldbomb' : g.kind]; const o = g.s?.off, k = o && !g.old ? Math.max(0, 1 - g.t / .35) : 0; m.position.set(g.x, g.y + .1 * (1 - k), g.z); if (k) m.position.addScaledVector(o, k); m.rotation.set(t * 9, t * 5, 0); } });
   const gate = sim.gate; gateM.visible = !!gate; if (gate) { gateM.position.set(gate.x, gate.y, gate.z); gateRing.rotation.y = gate.open ? t * 1.5 : 0; beam.visible = beam2.visible = gate.open; const inside = Math.hypot(gate.x - cam.position.x, gate.z - cam.position.z) < 3.5; beam.material.opacity = inside ? .07 : .34; beam2.material.opacity = inside ? .05 : .26; beam.scale.x = beam.scale.z = 1 + Math.sin(t * 9) * .02; beam2.rotation.y = t; }
 
-  let n = 0; const haunt = (list, phase, pt, squeeze) => { for (const g of list) { let s = Math.min(1, pt / .4); if (phase === 'replay') { const a = squeeze(g.start) - .1, b = squeeze(g.end) + .25; if (pt > b) continue; s = pt > a ? 1.06 : 1; } if (n >= 220) break; if (Math.hypot(g.x - cam.position.x, g.z - cam.position.z) < 4 || (me && Math.hypot(g.x - me.x, g.z - me.z) < 1.2)) continue; O.position.set(g.x, g.y, g.z); O.rotation.set(0, g.yaw, 0); O.scale.set(s, s * (1 - g.cr * .36) * (calm ? 1 : 1 + Math.sin(t * 40 + g.t * 9) * .015), s); O.updateMatrix(); ghostM.setMatrixAt(n++, O.matrix); } };
+  let n = 0; spirits.length = 0; const haunt = (list, phase, pt, squeeze) => { for (const g of list) { let s = Math.min(1, pt / .4); if (phase === 'replay') { const a = squeeze(g.start) - .1, b = squeeze(g.end) + .25; if (pt > b) continue; s = pt > a ? 1.06 : 1; } if (n >= 220) break; if (Math.hypot(g.x - cam.position.x, g.z - cam.position.z) < 4 || (me && Math.hypot(g.x - me.x, g.z - me.z) < 1.2)) continue; O.position.set(g.x, g.y, g.z); O.rotation.set(0, g.yaw, 0); O.scale.set(s, s * (1 - g.cr * .36) * (calm ? 1 : 1 + Math.sin(t * 40 + g.t * 9) * .015), s); O.updateMatrix(); ghostM.setMatrixAt(n++, O.matrix); if (s > .6) spirits.push(g); } };
   if (snapping) haunt(sim.ghosts, sim.phase, sim.phaseT, sim.squeeze); for (const u of sim.bursts) haunt(u.ghosts, u.phase, u.t, u.squeeze); ghostM.count = n; n = 0;
   const tag = r => { O.position.set(r.x, r.y + SNAP.height(r) + .6, r.z); O.rotation.set(0, t * 2, 0); O.scale.setScalar(r === lock ? 1.8 : 1.2); O.updateMatrix(); tagM.setMatrixAt(n++, O.matrix); }; if (me && team()) for (const r of sim.robots) if (r.alive && r !== me && r.team === me.team) tag(r); if (lock && !team()) tag(lock); tagM.count = n;
   { let i = 0; const S = ink.u.sph.value, K = ink.u.kind.value; K.fill(0); for (const u of sim.bursts) if (i < 5) { S[i].set(u.x, u.y, u.z, u.r * Math.min(1, u.phase === 'rewind' ? .15 + u.t / .35 : 1)); K[i++] = 1; } for (const b of sim.bubbles) if (i < 8) { S[i].set(b.x, b.y, b.z, b.r * Math.min(1, (7 - b.t) * 5, b.t * 4)); K[i++] = 2; } }
@@ -412,7 +413,7 @@ function frame(dt, t) {
   if (shake > 0 && !calm) { cam.position.x += rnd(-1, 1) * shake * .06; cam.position.y += rnd(-1, 1) * shake * .06; } cam.fov = lerp(cam.fov, fov, front ? 1 : Math.min(1, dt * 11)); if (viewing) cam.fov = fov; else if (mode === 'title') cam.setViewOffset(innerWidth, innerHeight, small ? 0 : -innerWidth * .17, innerHeight * (small ? .16 : .13), innerWidth, innerHeight); else if (cam.view?.enabled) cam.clearViewOffset(); cam.updateProjectionMatrix();
   cam.updateMatrixWorld(); scopedIn = !!scoped; shots(rest);
   fx.eye = cam.position; if (mode === 'play') dials(scoped, snapping);
-  hurtK = Math.max(0, hurtK - dt * 2.2); markK = Math.max(0, markK - dt * 5); $('hurt').style.opacity = me && !front ? Math.max(hurtK, me.alive && me.hp < 30 ? .35 : 0) : 0; $('mark').style.opacity = markK; if (callT > 0 && (callT -= dt) <= 0) $('call').style.opacity = 0; marker(); look.before(cam, { bodies, fakes, hero, sim, t }); ink.draw(scene, cam); { const b = (inMenu || viewing) && hero; if (b && b.g.visible) ink.alone(scene, cam, b.g, [hemi, sun], flash); } town.drawn();
+  hurtK = Math.max(0, hurtK - dt * 2.2); markK = Math.max(0, markK - dt * 5); $('hurt').style.opacity = me && !front ? Math.max(hurtK, me.alive && me.hp < 30 ? .35 : 0) : 0; $('mark').style.opacity = markK; if (callT > 0 && (callT -= dt) <= 0) $('call').style.opacity = 0; marker(); ghostTags(); look.before(cam, { bodies, fakes, hero, sim, t }); ink.draw(scene, cam); { const b = (inMenu || viewing) && hero; if (b && b.g.visible) ink.alone(scene, cam, b.g, [hemi, sun], flash); } town.drawn();
 }
 const text = (id, v) => { const e = $(id); if (e.textContent !== String(v)) e.textContent = v; };
 function dials(scoped, snapping) {
@@ -425,6 +426,18 @@ function dials(scoped, snapping) {
   show('cores', T.mode === 'extract' && me.alive); text('coreN', me.cores); for (const id of ['body', 'ammo', 'slots']) show(id, me.alive); const q = me.gear; show('gear', !!q); if (q) { $('gear').lastChild.textContent = `${GEAR[q.id].name}${q.n > 1 ? ` x${q.n}` : ''}`; $('gear').firstChild.hidden = phone; } const P = me.pow; show('power', !!P); if (P) { $('power').firstChild.textContent = `${POWER[P.id].name} ${Math.ceil(P.t)}`; $('power').lastChild.style.width = P.t / P.of * 100 + '%'; }
   const o = me.offer; show('offer', !!o && me.alive); if (o) { $('offer').firstChild.textContent = phone ? 'Tap' : 'E'; const have = o.gear ? me.gear && GEAR[me.gear.id].name : o.gun ? GUNS[SIDES.includes(o.gun) ? me.side : me.main].name : ''; $('offer').lastChild.textContent = have ? `${itemName(o)}, drops ${have}` : itemName(o); }
   blockedMark(); show('scope', !!scoped); const sights = through && adsK > .6 && me.gun !== 'knife' && me.gun !== 'shotgun' && me.gun !== 'minigun'; $('cross').style.opacity = me.alive && !scoped && !sights ? .95 : 0; $('cross').lastElementChild.setAttribute('stroke', lock ? '#ff3f9f' : '#fff'); $('cross').style.transform = `scale(${me.gun === 'shotgun' ? 1.7 : 1 + me.bloom * .6 + Math.min(.6, Math.hypot(me.vx, me.vz) * .05) - (me.cr > .5 ? .2 : 0)}) rotate(${lock ? 45 : 0}deg)`; if (sim.lives && !me.alive && !sim.over) call('Scrapped', `Back in ${Math.max(1, Math.ceil(me.deadT))}. ${me.death ? deathLine(me.death) : ''}`, .3); if (phone) { $('tduck').className = duck ? 'on' : ''; $('taim').className = key.Aim ? 'on' : ''; }
+}
+// whose ghost it is, over the nearest ghosts in plain sight. Tags that would cover each other are left out, and one near the crosshair goes faint
+const spirits = [], tags = Array.from({ length: phone ? 4 : 7 }, () => { const d = el('div', { className: 'who', hidden: true }); $('whose').append(d); return d; });
+function ghostTags() {
+  let k = 0; if (mode === 'play' && me && spirits.length) {
+    const w = innerWidth, h = innerHeight, c = cam.position, put = []; cam.updateMatrixWorld(); const near = spirits.map(g => ({ g, d: Math.hypot(g.x - c.x, g.y + 1 - c.y, g.z - c.z) })).filter(o => o.d < 24).sort((a, b) => a.d - b.d);
+    for (const { g, d } of near) {
+      if (k >= tags.length) break; const top = g.y + 2.14 * (1 - g.cr * .36); V.set(g.x, top, g.z).project(cam); if (V.z > 1 || Math.abs(V.x) > .97 || Math.abs(V.y) > .95) continue; const x = (V.x + 1) / 2 * w, y = (1 - V.y) / 2 * h;
+      if (put.some(q => Math.abs(q[0] - x) < 74 && Math.abs(q[1] - y) < 24) || !clear(c.x, c.y, c.z, g.x, g.y + 1.5 * (1 - g.cr * .36), g.z)) continue; put.push([x, y]); const m = tags[k++], r = sim.robots[g.by]; m.hidden = false; if (m.textContent !== r.name) m.textContent = r.name; m.classList.toggle('mine', r === me);
+      m.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; m.style.opacity = Math.min(1, (24 - d) / 6) * (Math.hypot(x - w / 2, y - h / 2) < 60 ? .35 : 1);
+    }
+  } for (; k < tags.length; k++) tags[k].hidden = true;
 }
 // an arrow on screen that always points to the gate
 function marker() {
