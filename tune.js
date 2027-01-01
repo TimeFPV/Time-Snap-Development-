@@ -1,0 +1,7 @@
+const S=require('./site/sim.js');const [,,tu='{}',N=6,only,zs]=process.argv;
+for(const zone of (zs||'neon,garage,mall,rust,plaza').split(','))for(const mode of ['extract','last','team','ffa']){if(only&&!only.split(',').includes(mode))continue;
+S.use(zone);const n=S.nodes;if(!only||mode=='extract')console.log(zone,'solids',S.zone.solids.length,'ok',n.filter(q=>q.ok).length,'high',n.filter(q=>q.ok&&q.y>4).length,'ladders',S.zone.ladders.map(l=>+!!l.ok).join(''));
+const a={len:0,snaps:0,shots:0,live:0,echo:0,tool:0,knife:0,boom:0,own:0,out:0,stall:0,first:0,wrecked:0,climbs:0},gun={};let mx=0,t1=Date.now();
+for(let i=0;i<N;i++){const s=new S.Sim({human:false,zone,tune:{mode,snaps:mode!='team'&&mode!='ffa',...JSON.parse(tu)}});let f=0;while(!s.over&&s.time<420){s.step(1/60);mx=Math.max(mx,s.echo.length);a.climbs+=s.robots.filter(r=>r.onLadder&&r.alive).length/60/N;for(const e of s.drain()){if(e.type=='die'){f=f||s.time;e.boom&&a.boom++;e.tool?a.tool++:e.echo?a.echo++:e.knife?a.knife++:a.live++;if(e.by==e.who)a.own++;if(!e.echo)gun[e.gun]=(gun[e.gun]||0)+1}if(e.type=='out')a.out++}}
+if(!s.over)a.stall++;a.len+=s.time/N;a.snaps+=s.snaps/N;a.shots+=s.shots.length/N;a.first+=f/N;a.wrecked+=s.wrecked/N/s.zone.breaks.length*100;for(const r of s.robots)if(isNaN(r.x+r.y+r.z))throw 'nan'}
+console.log(' ',mode,JSON.stringify(a,(k,v)=>typeof v=='number'?+v.toFixed(1):v),JSON.stringify(gun),'ms',(Date.now()-t1)/N|0)}

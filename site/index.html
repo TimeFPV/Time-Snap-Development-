@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Time Snap prototype</title>
+<meta name="claude:search" content="A playable 3D robot shooter prototype where bullets time travel. Customizable robots with animated screen faces fight across five sunset city zones drawn in ink, with fourteen weapons, time gadgets, power-ups, ladders and walls that break apart. Old bullets fly back to their guns and fire again while the world turns into a black and white manga page. Extraction, battle royale, team, deathmatch and wave modes, mouse and keyboard or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Anton&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff1dc;--deep:#2a1226;--sun:#ffb52e;--hot:#ff3f9f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#6d2f5c;color:var(--ink);font:600 16px/1.45 "Barlow Semi Condensed",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.big{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.02;margin:0}
+button{font:700 16px "Barlow Semi Condensed",system-ui,sans-serif;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+.chip{background:#2a1226cc;border-radius:6px}
+
+/* in play */
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #0009}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 40%,#d1240fb0 100%)}
+#clock{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:#2a1226cc;border-radius:40px;padding:6px 18px 6px 6px;white-space:nowrap}
+#clock.low{top:62px}#clock svg{width:44px;height:44px;flex:none}#clock b{display:block;font:400 24px/1 Anton,Impact,sans-serif}#clock span{font-size:13px;opacity:.9;line-height:1.2;display:block}
+#left{position:absolute;top:12px;left:12px;padding:7px 12px 8px;font:400 26px/1 Anton,Impact,sans-serif}#left small{display:block;font:600 14px "Barlow Semi Condensed",sans-serif;margin-top:4px}
+#teams{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;font:400 28px/1 Anton,Impact,sans-serif;text-shadow:none}#teams b{min-width:58px;text-align:center;padding:7px 10px 8px;border-radius:6px;font-weight:400;color:#fff;text-shadow:0 1px 3px #000a}#teams span{font:700 18px "Barlow Semi Condensed",sans-serif;background:#2a1226cc;border-radius:5px;padding:4px 10px}
+#feed{position:absolute;top:76px;right:14px;display:grid;gap:4px;justify-items:end;font-size:14px;max-width:62vw}#feed div{background:#2a1226cc;padding:3px 10px;border-radius:4px}#feed .out{background:#b06a10e6}#feed .past{background:#0a66cce6}
+#cross{transition:transform .08s;position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:.95}#mark{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0}
+#call{position:absolute;top:15%;left:0;right:0;text-align:center;padding:0 16px;opacity:0;transition:opacity .25s}#call .big{font-size:clamp(34px,6.4vw,64px);max-width:12em;margin:0 auto;-webkit-text-stroke:8px #2a1226;paint-order:stroke fill;text-shadow:none}#call p{display:inline-block;margin:8px 0 0;font-size:18px;background:#2a1226d9;border-radius:4px;padding:2px 12px}#call p:empty{display:none}
+#body{position:absolute;left:16px;bottom:16px;width:min(230px,38vw);padding:8px 12px 10px}#body>div{height:12px;background:#fff1dc2e;border-radius:3px;overflow:hidden}#body #abar{height:7px;margin-bottom:5px}#body i{display:block;height:100%;width:100%;background:#ffc45e}#body #ab{background:#cfc6cb}#hp{font:400 34px/1 Anton,Impact,sans-serif}#hp small{font:600 14px "Barlow Semi Condensed",sans-serif;margin-left:8px;opacity:.9}
+#ammo{position:absolute;right:16px;bottom:16px;text-align:right;padding:8px 12px 10px;font:400 40px/1 Anton,Impact,sans-serif}#ammo small{display:block;font:600 14px "Barlow Semi Condensed",sans-serif}
+#cores{position:absolute;right:16px;bottom:96px;padding:7px 12px;display:flex;gap:9px;align-items:center;font:400 28px/1 Anton,Impact,sans-serif}#cores svg{width:20px;height:26px}#cores small{font:600 14px "Barlow Semi Condensed",sans-serif}
+#slots{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}#slots>*,#offer{background:#2a1226d9;border-radius:6px;min-height:44px;padding:0 14px 0 8px;font-size:15px;display:flex;align-items:center;gap:8px;white-space:nowrap}kbd{font:700 14px "Barlow Semi Condensed",sans-serif;background:#ffb52e;color:#241002;border-radius:4px;padding:2px 8px;text-shadow:none}#power{position:relative;overflow:hidden;padding-left:14px!important}#power i{position:absolute;left:0;bottom:0;height:5px;background:#ff3f9f}
+#offer{position:absolute;left:50%;top:62%;transform:translateX(-50%);font-size:18px;pointer-events:auto;border:2px solid #ffb52e}
+#gate{position:absolute;left:0;top:0;width:0;height:0}#gate>div{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:2px;white-space:nowrap;font-size:14px}#gate svg{width:26px;height:26px;fill:#ffb52e;stroke:#2a1226;stroke-width:2}#gate.open svg{width:38px;height:38px;fill:#ffe08a}#gate.open{font-size:17px}#gate span{background:#2a1226cc;padding:1px 8px;border-radius:4px}#gate.open span{background:#ffb52e;color:#241002;text-shadow:none}
+#hold{padding:6px 12px 10px;position:absolute;left:50%;top:70%;transform:translateX(-50%);width:min(260px,60vw);text-align:center}#hold div{height:14px;background:#fff1dc2e;border-radius:3px;overflow:hidden;margin-top:4px}#hold i{display:block;height:100%;width:0;background:#ffb52e}
+#scope{position:absolute;inset:0;background:radial-gradient(circle at center,#0000 0 min(37vh,37vw),#160a13 min(37.4vh,37.4vw))}#scope i{position:absolute;background:#160a13}#scope i:nth-child(1){left:50%;top:0;bottom:0;width:2px;margin-left:-1px}#scope i:nth-child(2){top:50%;left:0;right:0;height:2px;margin-top:-1px}#scope i:nth-child(3){left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#ff3f9f}
+#again{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto;align-items:center;white-space:nowrap}#again button{background:var(--sun);color:#1c1405;min-height:48px;padding:0 22px;border-radius:6px;text-shadow:none}
+
+/* phone controls */
+#touch button{position:fixed;pointer-events:auto;border-radius:50%;background:#2a122699;border:2px solid #fff1dc99;width:62px;height:62px;font-size:14px;padding:0}#touch #tfire{width:92px;height:92px;right:22px;bottom:86px;background:#e2492fb0}
+#tjump{right:126px;bottom:76px}#tduck{right:126px;bottom:8px}#taim{right:58px;bottom:186px}#tswap{right:128px;bottom:150px;font-size:13px!important}#treload{right:12px;bottom:18px;width:54px!important;height:54px!important;font-size:13px!important}#tcam{right:12px;top:66px;width:46px!important;height:46px!important;font-size:12px!important}#tpause{right:12px;top:12px;width:46px!important;height:46px!important}#touch button.on{background:#ffb52ecc;color:#241002;text-shadow:none}
+#stick{position:fixed;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #fff1dc88;background:#2a122644;pointer-events:none}#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fff1dcaa}
+.phone #body{bottom:auto;left:12px;top:74px;width:128px;padding:5px 9px 8px}.phone #hp{font-size:22px}.phone #ammo{padding:5px 10px;left:12px;right:auto;top:150px;bottom:auto;text-align:left;font-size:24px}.phone #cores{right:auto;left:152px;top:74px;bottom:auto;font-size:22px;padding:6px 9px}.phone #slots{left:12px;transform:none;bottom:14px;flex-direction:column}.phone #offer{top:46%}.phone #clock span{display:none}.phone #feed{right:66px;top:66px;font-size:13px}.phone #call{top:210px}.phone #rl{display:none}
+
+/* title */
+#title{position:fixed;inset:0;display:grid;align-content:end;justify-items:start;gap:14px;padding:0 max(24px,5vw) max(34px,7vh);background:linear-gradient(#2a122600 45%,#2a1226c9);cursor:pointer;text-align:left}
+#title h1{font-size:clamp(76px,17vw,210px);-webkit-text-stroke:clamp(8px,1.5vw,18px) #2a1226;paint-order:stroke fill;transform:rotate(-3deg);transform-origin:0 100%}
+#title b{font:400 clamp(24px,3.6vw,40px)/1 Anton,Impact,sans-serif;background:var(--sun);color:#241002;padding:12px 26px 14px;border-radius:6px;animation:beat 1.3s infinite}@keyframes beat{50%{transform:scale(1.05)}}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#2a1226;z-index:5}#load .big{font-size:clamp(40px,9vw,90px)}#load p{margin:8px 0 0}
+
+/* menu */
+#menu{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:linear-gradient(90deg,#2a1226f0 0,#2a1226d0 40%,#2a122600 66%)}
+#tabs{display:flex;gap:4px;align-items:center;padding:14px max(16px,3vw) 8px;flex-wrap:wrap}#tabs h2{font-size:30px;margin-right:18px}#tabs button{background:none;min-height:44px;padding:0 16px;border-radius:6px;font-size:18px}#tabs button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+#pane{overflow:auto;touch-action:pan-y;padding:4px max(16px,3vw) 20px;width:min(690px,100%);scrollbar-width:thin}
+#foot{padding:10px max(16px,3vw) max(16px,2.4vh);display:flex;gap:12px;align-items:center;flex-wrap:wrap}#go{background:var(--sun);color:#1c1405;font-size:21px;padding:0 34px;min-height:58px;border-radius:6px}#go:hover{background:#ffc75c}#back{background:#fff1dc24;min-height:58px;padding:0 22px;border-radius:6px}
+#pane h1{font-size:clamp(34px,4.4vw,54px);margin:6px 0 8px}#pane p{margin:0 0 12px;max-width:38em}
+.modes{display:grid;gap:6px}.modes button{text-align:left;background:#fff1dc1a;border-radius:6px;padding:11px 16px 12px;font-size:15px;font-weight:600;line-height:1.35}.modes button b{display:block;font:400 25px/1.1 Anton,Impact,sans-serif}.modes button[aria-pressed=true]{background:var(--ink);color:var(--deep)}.modes button:hover:not([aria-pressed=true]){background:#fff1dc33}
+fieldset{border:0;margin:0 0 14px;padding:0}legend{padding:0;font-size:15px;margin-bottom:5px}fieldset>span{display:flex;flex-wrap:wrap;gap:4px}
+fieldset button{background:#fff1dc1f;min-height:44px;padding:0 13px;font-size:15px;border-radius:5px}fieldset button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+.dots button{width:44px;padding:0;border-radius:50%;border:3px solid #fff1dc33}.dots button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px var(--hot)}.dots .txt{width:auto;border-radius:22px;padding:0 14px}.dots label{display:flex;align-items:center;gap:8px;font-size:14px;margin-left:6px}input[type=color]{width:52px;height:44px;padding:0;border:0;background:none}
+.faces button{width:74px;height:60px;padding:0;background-image:url(faces.png);background-size:400% 400%;border:3px solid #0000;border-radius:8px}.faces button[aria-pressed=true]{border-color:var(--hot);background-color:#0000}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;align-items:center;font-size:14px;margin:0 0 14px;max-width:420px}.bars i{display:block;height:10px;border-radius:3px;background:var(--sun)}.bars span:nth-child(even){background:#fff1dc22;border-radius:3px}
+#stats{display:flex;flex-wrap:wrap;gap:8px 30px;margin:0 0 16px}#stats div{font-size:15px}#stats b{display:block;font:400 42px/1 Anton,Impact,sans-serif}input[type=range]{width:min(260px,60vw);height:44px;accent-color:var(--sun)}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;font-size:15px;align-items:center}
+@media(max-width:700px){#menu{background:linear-gradient(#2a122600 0,#2a122600 26%,#2a1226ee 42%)}#pane{margin-top:26vh;width:100%}#tabs h2{display:none}#tabs{flex-wrap:nowrap;padding:12px 10px 8px;gap:0;justify-content:space-between;background:#2a1226b8}#tabs button{padding:0 9px;font-size:15px;white-space:nowrap}#left small{font-size:12px}}
+@media(max-height:480px){#pane{margin-top:0}#title h1{font-size:80px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas><div id="hurt"></div>
+<div id="hud" hidden>
+  <div id="scope" hidden><i></i><i></i><i></i></div>
+  <div id="teams" hidden><b id="t0">0</b><span id="tt">4:00</span><b id="t1">0</b></div>
+  <div id="left" class="chip"><span id="alive">12</span><span id="rl"> robots left</span><small id="score">0 kills</small></div>
+  <div id="clock"><svg viewBox="-22 -22 44 44"><circle r="20" fill="#fff1dc"/><g stroke="#2a1226" stroke-width="2.5"><path d="M0-19v5M0 19v-5M-19 0h5M19 0h-5"/></g><path id="hand" d="M-2.2 4L0-16L2.2 4z" fill="#e2492f"/><circle r="3" fill="#2a1226"/></svg><div><b id="next">45</b><span id="reach"></span></div></div>
+  <div id="feed"></div>
+  <svg id="cross" viewBox="-13 -13 26 26" stroke="#1c0b18" stroke-width="5"><path d="M0-12v7M0 12v-7M-12 0h7M12 0h-7"/><path stroke="#fff" stroke-width="2.4" d="M0-11.500v6M0 11.500v-6M-11.500 0h6M11.500 0h-6"/></svg>
+  <svg id="mark" viewBox="-17 -17 34 34" stroke-width="3.4"><path d="M-14-14l7 7M14-14l-7 7M-14 14l7-7M14 14l-7-7"/></svg>
+  <div id="cores" class="chip"><svg viewBox="-10 -13 20 26"><path d="M-8-12H8L1.500 0 8 12H-8L-1.500 0z" fill="#ff5cc0" stroke="#ffd890" stroke-width="2.500"/></svg><span id="coreN">0</span><small>cores</small></div>
+  <div id="gate" hidden><div><svg viewBox="-13 -13 26 26"><path d="M0 11L-9 0-4 0-4-10 4-10 4 0 9 0z"/></svg><span id="gateD"></span></div></div>
+  <div id="hold" class="chip" hidden>Hold the gate<div><i id="holdb"></i></div></div>
+  <div id="call"><div class="big" id="callT"></div><p id="callP"></p></div>
+  <button id="offer" hidden><kbd>E</kbd><span></span></button>
+  <div id="slots"><button id="gear"><kbd>Q</kbd><span></span></button><div id="power" hidden><span></span><i></i></div></div>
+  <div id="body" class="chip"><div id="abar"><i id="ab"></i></div><span id="hp">100</span><div id="bar"><i id="hpb"></i></div></div>
+  <div id="ammo" class="chip"><span id="am">30</span><small id="amn">Machine gun</small></div>
+  <div id="touch" hidden><div id="stick" hidden><i></i></div><button id="tfire">Fire</button><button id="tjump">Jump</button><button id="tduck">Duck</button><button id="taim">Aim</button><button id="tswap">Weapon</button><button id="treload">Reload</button><button id="tcam">View</button><button id="tpause" aria-label="Pause">II</button></div>
+  <div id="again" hidden><button id="restart">Play again</button><button id="tomenu">Menu</button></div>
+</div>
+<div id="title" hidden><h1>Time Snap</h1><b>Press start</b></div>
+<div id="menu" hidden><nav id="tabs"><h2>Time Snap</h2></nav><div id="pane"></div><div id="foot"><button id="go">Play</button><button id="back">Back</button></div></div>
+<div id="load"><div class="big" id="loadT">Time Snap</div><p id="loadP">Winding the clock</p></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="map.js"></script>
+<script src="sim.js"></script>
+<script src="weapons.js"></script>
+<script src="art.js"></script>
+<script src="fx.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

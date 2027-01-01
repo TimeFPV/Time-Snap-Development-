@@ -1,0 +1,6 @@
+/s_*.png
+a.png
+b.png
+c.png
+node_modules/
+__pycache__/

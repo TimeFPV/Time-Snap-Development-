@@ -1,0 +1,21 @@
+async()=>{const T=snapTest,out=[],log=(...a)=>out.push(a.join(' ')),st=(n,r)=>{for(let i=0;i<n;i++){T.step(1/60);if(r&&i%r==0)T.render(1/60*r,i/60)}},clear=()=>{T.sim.robots.forEach((r,i)=>{if(i){r.alive=false;r.deadT=1e9}});};
+const K=(c,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));
+T.set.mode='ffa';T.set.snaps='auto';T.set.cam='third';
+const place=(x,y,z,yaw,p=0)=>{Object.assign(T.me,{x,y,z,vx:0,vy:0,vz:0,hp:100,alive:true,ground:true,slideT:0,cr:0,onLadder:null});T.look(yaw,p)};
+// ladders in every zone
+for(const z of ['neon','garage','mall','rust','plaza']){await T.go(z);clear();const r=[];for(const l of SNAP.zone.ladders){place(l.x+l.nx*1.1,l.y0,l.z+l.nz*1.1,Math.atan2(l.nx,l.nz));K('KeyW',1);let t=0;while(t<300&&!(T.me.y>=l.y1-1.1&&T.me.ground)){st(1);t++}st(12);K('KeyW',0);st(20);const up=T.me.y;r.push((up>=l.y1-1.1?'ok':'FAIL y='+up.toFixed(1)+' of '+l.y1)+'/'+(t/60).toFixed(1)+'s')}log('ladders',z,r.join(' '))}
+// rocket through a wall, then Era Shift
+await T.go('neon');clear();const br=SNAP.zone.breaks.filter(b=>b.kind==='wall'&&b.y0<.2);log('breakable pieces',SNAP.zone.breaks.length);
+let hitOne=null;for(const b of br){const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=cx+dx*7,z=cz+dz*7;if(Math.abs(SNAP.floorAt(x,z,.3))<.1&&SNAP.nodes.some(n=>n.ok&&n.y<.1&&Math.hypot(n.x-x,n.z-z)<.7)&&Math.abs(SNAP.ray(x,1,z,-dx,0,-dz,9)-(7-(dx?(b.x1-b.x0):(b.z1-b.z0))/2))<.1){hitOne={b,x,z,yaw:Math.atan2(dx,dz)};break}}if(hitOne)break}
+if(hitOne){const h=hitOne;place(h.x,0,h.z,h.yaw,-.08);T.me.main='rocket';T.me.slot=0;T.me.gun='rocket';T.set.cam='first';st(5,1);T.key.Fire=true;st(3,1);T.key.Fire=false;st(70,2);log('rocket wrecked',T.sim.wrecked,'debris',T.fx.box.length,'hp',T.me.hp|0);window.shotA=1;}
+T.me.gear={id:'era',n:2};K('KeyQ',1);K('KeyQ',0);st(20,2);log('after era shift broken:',SNAP.zone.breaks.filter(b=>b.y1<-50).length);
+// jump heights
+await T.go('plaza');clear();const jump=(pow,hold)=>{place(-13,0,9,1);T.me.pow=pow?{id:pow,t:9,of:9}:null;st(10);let m=0;K('Space',1);for(let i=0;i<hold;i++){st(1);m=Math.max(m,T.me.y)}K('Space',0);for(let i=0;i<150;i++){st(1);m=Math.max(m,T.me.y)}return m.toFixed(2)};log('jump',jump('',30),'tap',jump('',3),'boots',jump('boots',60),'jet 2s',jump('jet',120));T.me.pow=null;
+// pick-ups by key
+const S=T.sim,it=S.items.find(p=>p.gear),gu=S.items.find(p=>p.gun),po=S.items.find(p=>p.power),ar=S.items.find(p=>p.armor);T.me.gear={id:'recall',n:1};it.gear='slow';place(it.x,it.y,it.z,0);st(10,2);log('walk over gear keeps',T.me.gear.id,'| prompt:',document.querySelector('#offer span').textContent);K('KeyE',1);K('KeyE',0);st(3);log('E gives',T.me.gear.id,T.me.gear.n,'ground now',it.gear);
+place(gu.x,gu.y,gu.z,0);const was=T.me.main,want=gu.gun;st(3);K('KeyF',1);K('KeyF',0);st(3);log('F gun',was,'->',T.me.main,want);place(po.x,po.y,po.z,0);st(3);K('KeyE',1);K('KeyE',0);st(3);log('power',T.me.pow&&T.me.pow.id);T.me.armor=10;place(ar.x,ar.y,ar.z,0);st(3);K('KeyE',1);K('KeyE',0);st(3);log('armor',T.me.armor);
+// ace
+const foe=S.robots[3];place(-13,0,9,1);T.me.pow={id:'ace',t:9,of:9};Object.assign(foe,{alive:true,hp:100,x:-13-Math.sin(1.25)*9,z:9-Math.cos(1.25)*9,y:0,vx:0,vz:0});foe.ai.think=99;foe.slow=1;st(1);log('ace lock',T.lock===foe,'view off by',Math.abs(T.yaw-1.25).toFixed(2));
+// every gun kills a still target and ejects
+const dist={};await T.go('plaza');clear();for(const g in SNAP.GUNS){const f=T.sim.robots[2];T.fx.cases.length=0;T.fx.parts.length=0;Object.assign(T.me,{pow:null,ads:false,gear:null,slideT:0});const d=g==='knife'?1.6:g==='shotgun'?5:9;let n=0;place(-13,0,9,5);Object.assign(f,{alive:true,hp:100,armor:0,deadT:1e9});if(g in {pistol:1,revolver:1}){T.me.side=g;T.me.slot=1}else if(g==='knife')T.me.slot=2;else{T.me.main=g;T.me.slot=0}T.me.gun=g;T.me.mag[g]=SNAP.GUNS[g].mag;T.me.reloadT=0;T.me.cool=0;while(f.alive&&n<600){Object.assign(f,{x:-13-Math.sin(5)*d,z:9-Math.cos(5)*d,y:0,vx:0,vz:0,vy:0});f.ai.rest=9;T.look(5,-.04);T.me.hp=100;T.key.Fire=n%14<9||!!SNAP.GUNS[g].auto;st(1);if(n%5==0)T.render(.08,n/60);n++}T.key.Fire=false;dist[g]=(n/60).toFixed(1)+'s/'+T.fx.cases.length+'c/'+T.fx.parts.length+'p';T.sim.live.length=0;T.sim.thrown.length=0;st(20)}log('time to scrap',JSON.stringify(dist));
+return out.join('\n')}
