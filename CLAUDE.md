@@ -8,6 +8,7 @@ This folder continues a project that started in a Claude chat. **Read HANDOFF.md
 - Give finished work, not fragments. Say honestly what was and wasn't tested.
 - Before saying something can't be done, test it or look for an existing solution. A failed command is a mistake to fix, not a limit.
 - When he asks a question, answer it before starting more work.
+- Say what you plan to build and wait for an okay before building it, every time.
 
 ## Rules that are locked. Don't change them without asking
 - Only the bullets time travel. No body swapping, no rewinding players, no round restarts.
@@ -42,6 +43,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 
 sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
 Head shapes are in HEADS in art.js, built from stacked outlines; the face and the antennas are laid onto each shell automatically. Antennas are runs of points in ANTENNA and tips are shapes in TOPPER, both in art.js. A tip's front faces -z and its middle sits at the end of the rod.
+Faces: PARTS in art.js says where each yellow shape sits. After changing site/faces.png, run python3 tools/faces.py and paste the table it prints over PARTS.
 
 Things you can see but that aren't plain boxes (awnings, peaked roofs, cloth shades, lamp posts, trunks) get their solid shape in fill() in map.js. Anything new that looks like you could stand on it needs one too.
 TIPS in sim.js says where each barrel ends. It has to match the model in weapons.js, because every bullet starts there.
