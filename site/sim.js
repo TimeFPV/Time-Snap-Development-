@@ -142,7 +142,8 @@
 
   class Sim {
     // human: true puts the player in slot 0. count: how many robots in total.
-    constructor({ human = true, count = 12, tune = {}, zone = 'neon', main = 'rifle', side = 'pistol', gear = 'grenade' } = {}) {
+    // players: for a match with friends, who sits where: [{ i, name, kit: { main, side, gear }, here }]. here marks the one at this computer
+    constructor({ human = true, count = 12, tune = {}, zone = 'neon', main = 'rifle', side = 'pistol', gear = 'grenade', players = null } = {}) {
       const old = !['team', 'ffa', 'stand'].includes(tune.mode); // in the snap modes, new bullets from bots matter less
       this.T = Object.assign({}, T, old ? { botK: .25, botRest: 3.1, botError: .23, botTool: 2.2 } : tune.mode === 'stand' ? { botK: .3 } : {}, tune); this.zone = use(zone); this.GUNS = GUNS;
       const mode = this.T.mode, extract = mode === 'extract'; this.teams = mode === 'team'; this.lives = mode === 'team' || mode === 'ffa';
@@ -152,10 +153,12 @@
       this.input = { mx: 0, mz: 0, yaw: 0, pitch: 0, fire: false, ads: false, jump: false, sprint: false, crouch: false, reload: false, slot: -1, gear: false, act: false, aim: null };
       const mid = (L.x0 + L.x1) / 2, taken = [], roomy = n => n.ok && n.open > 14, spots = this.teams ? [] : scatter(count, roomy, taken, 30);
       this.robots = Array.from({ length: count }, (_, i) => {
-        const team = this.teams ? i % 2 : mode === 'stand' ? (i ? 1 : 0) : -1, p = this.teams ? scatter(1, n => roomy(n) && (team ? n.x > mid + 14 : n.x < mid - 14), taken)[0] : spots[i], hum = human && i === 0;
-        const r = { id: i, human: hum, team, name: hum ? 'You' : NAMES[(i + 11) % 12], x: p.x, y: p.y, z: p.z, kills: 0, echoKills: 0, afterKills: 0, deaths: 0, cores: 0, shotT: -9, hurtT: -9, ai: { greed: 1 + Math.floor(Math.random() * 3), brave: Math.random() } };
+        const team = this.teams ? i % 2 : mode === 'stand' ? (i ? 1 : 0) : -1, p = this.teams ? scatter(1, n => roomy(n) && (team ? n.x > mid + 14 : n.x < mid - 14), taken)[0] : spots[i], who = players?.find(q => q.i === i), hum = players ? !!who : human && i === 0;
+        if (who) ({ main, side, gear } = who.kit);
+        const r = { id: i, human: hum, away: !!who && !who.here, kit: who?.kit, team, name: who && !who.here ? who.name : hum ? 'You' : NAMES[(i + 11) % 12], x: p.x, y: p.y, z: p.z, kills: 0, echoKills: 0, afterKills: 0, deaths: 0, cores: 0, shotT: -9, hurtT: -9, ai: { greed: 1 + Math.floor(Math.random() * 3), brave: Math.random() } };
         this.fresh(r, hum ? main : any(BOTGUNS), hum ? side : Math.random() < .3 ? 'revolver' : 'pistol', hum ? gear : any(GEARS)); if (mode === 'stand' && i) r.alive = false; return r;
       });
+      this.me = players ? this.robots.find(r => r.human && !r.away) || null : human ? this.robots[0] : null; this.shoves = []; // away: a friend's robot, moved by their own computer (net.js)
       const put = (n, open = 0) => scatter(n, q => q.ok && q.open > open && !Z.ladders.some(l => Math.hypot(l.x - q.x, l.z - q.z) < 1.6), taken);
       this.packs = put(5, 8).map(p => ({ ...p, wait: 0 })); this.cores = extract ? put(16) : [];
       const guns = MAINS.slice().sort(() => Math.random() - .5), pows = POWERS.slice().sort(() => Math.random() - .5);
@@ -181,14 +184,17 @@
       this.time += dt;
       for (const r of this.robots) {
         if (!r.alive) { if (this.lives && !this.over && (r.deadT -= dt) <= 0) this.respawn(r); continue; }
+        const d = this.upkeep(r, dt); if (r.away) { this.net?.follow(r, dt); continue; } if (r.human) this.drive(r, d); else this.think(r, d);
+      }
+      this.fly(dt); this.tools(dt); this.clock(dt); this.pickups(dt); if (this.gate) this.leave(dt); this.rules(dt);
+    }
+    upkeep(r, dt) { // what goes on inside every robot, whoever is driving
         const slow = r.slow = this.slowAt(r.x, r.y + .9, r.z), d = slow ? dt * .4 : dt; // robots in a slow bubble live at 40% speed
         if (r.hp < 100 && this.time - r.hurtT > this.T.mendWait) r.hp = Math.min(100, r.hp + this.T.mend * dt);
         r.cool -= d; r.bloom = Math.max(0, r.bloom - d * 3); r.swing = Math.max(0, r.swing - d * 3.2); if (r.pow && (r.pow.t -= dt) <= 0) { this.events.push({ type: 'powerOff', who: r, power: r.pow.id }); r.pow = null; }
         if (r.reloadT > 0 && (r.reloadT -= d) <= 0) r.mag[r.gun] = GUNS[r.gun].mag;
         if ((r.histT -= dt) <= 0) { r.histT = .1; r.hist.push([r.x, r.y, r.z, r.yaw, r.pitch, r.cr, r.vx, r.vz]); if (r.hist.length > 100) r.hist.shift(); }
-        if (r.human) this.drive(r, d); else this.think(r, d);
-      }
-      this.fly(dt); this.tools(dt); this.clock(dt); this.pickups(dt); if (this.gate) this.leave(dt); this.rules(dt);
+        return d;
     }
     rules(dt) {
       if (this.over) return; const mode = this.T.mode, end = o => { this.over = true; this.events.push({ type: 'end', ...o }); };
@@ -203,7 +209,7 @@
     }
     respawn(r) {
       const bad = this.robots.filter(o => o.alive && this.foes(o, r)).map(o => ({ x: o.x, y: o.y, z: o.z })), p = scatter(1, n => n.ok && n.open > 14, bad, 24)[0];
-      Object.assign(r, p); this.fresh(r, r.human ? r.kit?.main || r.main : any(BOTGUNS), r.human ? r.kit?.side : null, r.human ? r.kit?.gear || 'grenade' : any(['grenade', 'grenade', ...GEARS])); this.events.push({ type: 'back', who: r });
+      Object.assign(r, p); this.fresh(r, r.human ? r.kit?.main || r.main : any(BOTGUNS), r.human ? r.kit?.side : null, r.human ? r.kit?.gear || 'grenade' : any(['grenade', 'grenade', ...GEARS])); r.ep = (r.ep || 0) + 1; this.events.push({ type: 'back', who: r, ep: r.ep });
     }
 
     // ---- things on the ground. Bots help themselves; the player presses a key ----
@@ -211,7 +217,7 @@
       const far = (r, p) => Math.abs(r.y - p.y) < 1.3 ? Math.hypot(r.x - p.x, r.z - p.z) : 99;
       for (const p of this.packs) { if (p.wait > 0) { p.wait -= dt; continue; } for (const r of this.robots) if (r.alive && r.hp < 100 && far(r, p) < 1.1) { r.hp = Math.min(100, r.hp + this.T.packHeal); p.wait = this.T.packWait; this.events.push({ type: 'pack', who: r }); break; } }
       if (this.cores.length) this.cores = this.cores.filter(c => { for (const r of this.robots) if (r.alive && far(r, c) < 1.1) { r.cores++; this.events.push({ type: 'core', who: r }); return false; } return true; });
-      const me = this.robots[0].human ? this.robots[0] : null; if (me) me.offer = null; let near = 1.8;
+      const me = this.me; if (me) me.offer = null; let near = 1.8;
       for (const p of this.items) {
         if (p.ttl && (p.ttl -= dt) <= 0) { p.gone = true; continue; } if (p.wait > 0) { p.wait -= dt; continue; }
         if (me?.alive) { const d = far(me, p); if (d < near && !(p.gun && (p.gun === me.main || p.gun === me.side)) && !(p.armor && me.armor >= 100)) { near = d; me.offer = p; } }
@@ -224,7 +230,7 @@
       if (p.gear) { const old = r.gear, id = p.gear; r.gear = { id, n: p.n || GEAR[id].uses }; this.events.push({ type: 'gear', who: r, gear: id }); if (old && r.human) { p.gear = old.id; p.n = old.n; p.wait = .3; } else { p.gear = any(GEARS); p.n = 0; used(22); } }
       else if (p.armor) { r.armor = Math.min(100, r.armor + 50); used(25); this.events.push({ type: 'armor', who: r }); }
       else if (p.power) { r.pow = { id: p.power, t: POWER[p.power].time, of: POWER[p.power].time }; if (!p.ttl) p.power = any(POWERS); used(30); this.events.push({ type: 'power', who: r, power: r.pow.id }); }
-      else { const side = SIDES.includes(p.gun), old = side ? r.side : r.main, g = p.gun; if (side) r.side = g; else r.main = g; p.gun = old; p.wait = .3; r.slot = side ? 1 : 0; r.gun = g; r.mag[g] = GUNS[g].mag; r.reloadT = 0; r.cool = .35; r.swapT = 1; this.events.push({ type: 'gun', who: r }); }
+      else { const side = SIDES.includes(p.gun), old = side ? r.side : r.main, g = p.gun; if (side) r.side = g; else r.main = g; p.gun = old; p.wait = .3; r.slot = side ? 1 : 0; r.gun = g; r.mag[g] = GUNS[g].mag; r.reloadT = 0; r.cool = .35; r.swapT = 1; this.events.push({ type: 'gun', who: r, gun: g }); }
     }
     leave(dt) {
       const g = this.gate; if (g.open && (this.T.snaps ? this.phase === 'run' : true) && (g.shut += dt) > (this.T.snaps ? this.T.gateLinger : this.T.gateOpen)) { this.events.push({ type: 'gateShut' }); this.pickGate(); return; }
@@ -237,13 +243,15 @@
     clock(dt) {
       this.phaseT += dt; this.next -= dt;
       if (!this.T.snaps) { if (this.next <= 0) { this.next = this.T.snapGap; if (this.gate && !this.gate.open) { this.gate.open = true; this.gate.shut = 0; this.events.push({ type: 'gateOpen' }); } } return; }
-      if (this.phase === 'run' && this.next <= 0) { // every remembered bullet starts flying backwards to the gun it came from
-        this.reach = this.windowFor(this.snaps); const since = this.time - this.reach; this.back = this.shots.filter(s => s.t >= since); this.phase = 'rewind'; this.phaseT = 0; if (this.gate) { this.gate.open = true; this.gate.shut = 0; } this.ghosts = this.ghostsOf(this.back);
-        for (const r of this.robots) if (r.alive && !r.human && Math.random() < this.T.botDodge && !(this.gate && r.cores >= r.ai.greed)) this.dodge(r); this.events.push({ type: 'rewind', count: this.back.length, reach: this.reach });
-      } else if (this.phase === 'rewind' && this.phaseT >= this.T.rewind) { // and now they all leave the gun again, in order, squeezed into a few seconds
+      if (this.phase === 'run' && this.next <= 0) { this.reach = this.windowFor(this.snaps); this.rewind(this.time - this.reach); }
+      else if (this.phase === 'rewind' && this.phaseT >= this.T.rewind) { // and now they all leave the gun again, in order, squeezed into a few seconds
         const n = this.back.length, t0 = n ? this.back[0].t : 0, span = n ? Math.max(.01, this.back[n - 1].t - t0) : 1, spread = Math.min(6, 2 + n * .003);
         this.squeeze = t => (t - t0) / span * spread; this.echo = this.back.map(s => ({ s, d: -this.squeeze(s.t) * this.T.echoSpeed, len: 1 })); this.back = []; this.snaps++; this.phase = 'replay'; this.phaseT = 0; this.next = this.T.snapGap; this.events.push({ type: 'snap', count: n });
       } else if (this.phase === 'replay' && !this.echo.length) { this.phase = 'run'; this.phaseT = 0; this.ghosts = []; this.events.push({ type: 'calm' }); }
+    }
+    rewind(since) { // every remembered bullet starts flying backwards to the gun it came from
+        this.back = this.shots.filter(s => s.t >= since); this.phase = 'rewind'; this.phaseT = 0; if (this.gate) { this.gate.open = true; this.gate.shut = 0; } this.ghosts = this.ghostsOf(this.back);
+        for (const r of this.robots) if (r.alive && !r.human && Math.random() < this.T.botDodge && !(this.gate && r.cores >= r.ai.greed)) this.dodge(r); this.events.push({ type: 'rewind', count: this.back.length, reach: this.reach, since });
     }
     // A small snap in one place. Only the old bullets that crossed this spot come back, and the dome is a hard wall for the past:
     // they appear where they came into it and are gone where they leave. Nothing old can touch anything outside.
@@ -284,10 +292,10 @@
           if (who || hand || b.d >= b.len) {
             if (b.rim && !who && !hand) { this.events.push({ type: 'rim', ...p }); continue; } // the past stops at the edge of the dome
             if (g.boom) { this.explode(p.x - s.dx * .15, p.y - s.dy * .15, p.z - s.dz * .15, g.boom, g.blast * (this.robots[s.by].human ? 1 : .55), s, isEcho, owner, dome); continue; }
-            if (who) { const head = p.y > who.y + height(who) * .74; this.hurt(who, (isEcho ? g.old : g.hurt * (this.robots[s.by].human ? this.T.liveK : this.T.botK)) * (head ? 1.45 : 1), s, isEcho, owner, head); this.events.push({ type: 'spark', ...p, robot: true }); land(); continue; }
+            if (who) { const head = p.y > who.y + height(who) * .74; if (!b.claim) this.hurt(who, (isEcho ? g.old : g.hurt * (this.robots[s.by].human ? this.T.liveK : this.T.botK)) * (head ? 1.45 : 1), s, isEcho, owner, head); this.events.push({ type: 'spark', ...p, robot: true }); land(); continue; }
             const air = !hand && b.len >= s.far, h = hand || air ? null : trace(ox, oy, oz, s.dx, s.dy, s.dz, end - a + .4); this.events.push({ type: 'spark', ...p, air, axis: h?.axis, dx: s.dx, dy: s.dy, dz: s.dz, box: h?.box });
             if (h?.box?.max) this.wallHurt(h.box, (isEcho ? g.old * .4 : g.hurt * (this.robots[s.by].human ? 1 : .3)) * (g.wall || 1), p, s.by);
-            if (g.bounce && !isEcho && !air && s.bounce > 0 && h) { const q = { ...s, t: this.time, bounce: s.bounce - 1, seg: true, x: p.x, y: p.y, z: p.z }; q['d' + h.axis] *= -1; q.x += q.dx * .05; q.y += q.dy * .05; q.z += q.dz * .05; q.len = ray(q.x, q.y, q.z, q.dx, q.dy, q.dz, q.far); this.shots.push(q); add.push({ s: q, d: 0, len: q.len }); this.events.push({ type: 'ping', x: p.x, z: p.z }); } land();
+            if (g.bounce && !isEcho && !air && s.bounce > 0 && h) { const q = { ...s, t: this.time, bounce: s.bounce - 1, seg: true, x: p.x, y: p.y, z: p.z }; q['d' + h.axis] *= -1; q.x += q.dx * .05; q.y += q.dy * .05; q.z += q.dz * .05; q.len = ray(q.x, q.y, q.z, q.dx, q.dy, q.dz, q.far); this.shots.push(q); add.push({ s: q, d: 0, len: q.len, claim: b.claim }); this.events.push({ type: 'ping', x: p.x, z: p.z }); } land();
           } else list[w++] = b;
         }
         list.length = w; for (const q of add) list.push(q);
@@ -317,7 +325,7 @@
       this.events.push({ type: 'boom', x, y, z, r: dome ? clamp(dome.r - Math.hypot(x - dome.x, y - dome.y, z - dome.z), .8, r) : r, echo: isEcho }); const by = owner || this.robots[s.by];
       for (const o of this.robots) {
         if (!o.alive) continue; const dx = o.x - x, dy = o.y + height(o) * .5 - y, dz = o.z - z, d = Math.hypot(dx, dy, dz) || .01, k = 1 - Math.max(0, d - .5) / r; if (k <= 0 || !held(o.x, o.y + height(o) * .5, o.z)) continue;
-        const open = ray(x, y, z, dx / d, dy / d, dz / d, d) > d - .5, f = k * (open ? 1 : .3), mine = o.id === s.by; o.vx += dx / d * f * 11; o.vz += dz / d * f * 11; o.vy = Math.max(o.vy, 2) + f * (mine ? 8 : 5); o.ground = false; o.air = 1; o.hop = 0; o.slideT = 0; // everybody gets thrown
+        const open = ray(x, y, z, dx / d, dy / d, dz / d, d) > d - .5, f = k * (open ? 1 : .3), mine = o.id === s.by; o.vx += dx / d * f * 11; o.vz += dz / d * f * 11; o.vy = Math.max(o.vy, 2) + f * (mine ? 8 : 5); o.ground = false; o.air = 1; o.hop = 0; o.slideT = 0; if (o.away) this.shoves.push([o.id, dx / d * f * 11, dz / d * f * 11, f * (mine ? 8 : 5)]); // everybody gets thrown
         if (o.team >= 0 && o.team === by.team && !mine) continue; this.hurt(o, dmg * f * (mine && !isEcho ? .45 : 1), s, isEcho, owner, false, 'boom');
       }
       for (const b of Z.breaks) { if (b.hp <= 0 || x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r) continue; const d = gapTo(b, x, y, z); if (d < r && held((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2)) this.wallHurt(b, dmg * 2.1 * (1 - d / r), { x, y, z, boom: true }, s.by); }
@@ -357,13 +365,15 @@
     switchTo(r, slot) { const g = [r.main, r.side, 'knife'][slot]; if (!g || g === r.gun) return; r.slot = slot; r.gun = g; r.reloadT = 0; r.left = 0; r.spun = 0; if (r.mag[g] <= 0) this.reload(r); r.cool = Math.max(r.cool, .28); this.events.push({ type: 'switch', who: r }); }
     useGear(r, dx, dy, dz) {
       const g = r.gear; if (!g || !r.alive || (r.toolT || 0) > this.time) return false; r.toolT = this.time + .7; const say = (o = {}) => this.events.push({ type: 'use', who: r, gear: g.id, ...o });
-      if (GEAR[g.id].thrown) { const v = 15; this.thrown.push({ kind: g.id, who: r, x: r.x + dx * .5, y: r.y + eye(r) - .1, z: r.z + dz * .5, vx: dx * v + r.vx * .4, vy: dy * v + 3.4, vz: dz * v + r.vz * .4, t: 0, hit: 0 }); say(); }
-      else if (g.id === 'recall') { const h = r.hist[Math.max(0, r.hist.length - 40)]; if (!h) return false; const a = [r.x, r.y, r.z]; [r.x, r.y, r.z] = h; r.vx = r.vy = r.vz = 0; r.slideT = 0; r.hp = Math.min(100, r.hp + 15); r.ai.path = []; say({ from: a }); }
-      else if (g.id === 'echo') { if (r.hist.length < 15) return false; this.decoys.push({ of: r, h: r.hist.slice(), t: 0, alive: true, decoy: true, id: -1 - r.id, team: r.team, name: r.name, x: r.hist[0][0], y: r.hist[0][1], z: r.hist[0][2], vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, cr: 0, ground: true, gun: r.gun, hp: 100, armor: r.armor }); say(); }
+      if (GEAR[g.id].thrown) { const v = 15, q = [r.x + dx * .5, r.y + eye(r) - .1, r.z + dz * .5, dx * v + r.vx * .4, dy * v + 3.4, dz * v + r.vz * .4]; this.toss(g.id, r, q); say({ at: q }); }
+      else if (g.id === 'recall') { const h = r.hist[Math.max(0, r.hist.length - 40)]; if (!h) return false; const a = [r.x, r.y, r.z]; [r.x, r.y, r.z] = h; r.vx = r.vy = r.vz = 0; r.slideT = 0; r.hp = Math.min(100, r.hp + 15); r.ai.path = []; r.ep = (r.ep || 0) + 1; say({ from: a, to: [r.x, r.y, r.z], ep: r.ep }); }
+      else if (g.id === 'echo') { if (r.hist.length < 15) return false; const h = r.hist.slice(); this.decoy(r, h); say({ h }); }
       else if (g.id === 'trigger') { this.localSnap(r.x, r.y + 1, r.z, 15, r); say(); }
       else if (g.id === 'era') { let n = 0; for (const b of Z.breaks) { if (Math.hypot((b.x0 + b.x1) / 2 - r.x, (b.z0 + b.z1) / 2 - r.z) > 16) continue; if (b.kind === 'era') { b.y1 = b.whole; b.hp = b.max; n++; const o = this.eraOn.find(e => e.b === b); if (o) o.t = 20; else this.eraOn.push({ b, t: 20 }); } else if (b.hp < b.max && this.mend(b)) n++; } if (!n) { this.events.push({ type: 'nope', who: r }); return false; } say({ n }); }
       if (--g.n <= 0) r.gear = null; return true;
     }
+    toss(kind, who, [x, y, z, vx, vy, vz]) { this.thrown.push({ kind, who, x, y, z, vx, vy, vz, t: 0, hit: 0 }); }
+    decoy(r, h) { this.decoys.push({ of: r, h, t: 0, alive: true, decoy: true, id: -1 - r.id, team: r.team, name: r.name, x: h[0][0], y: h[0][1], z: h[0][2], vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, cr: 0, ground: true, gun: r.gun, hp: 100, armor: r.armor }); }
     roll(g, d, quiet) { // one step of something flying and bouncing
       g.t += d; g.vy -= 20 * d; const v = Math.hypot(g.vx, g.vy, g.vz), m = v * d;
         if (m > 1e-5) { const h = trace(g.x, g.y, g.z, g.vx / v, g.vy / v, g.vz / v, m + .12);
@@ -503,6 +513,7 @@
     drain() { const e = this.events; this.events = []; return e; }
   }
 
-  const out = { Sim, T, GUNS, TIPS, GEAR, GEARS, POWER, POWERS, MAINS, SIDES, use, ray, trace, rayHand, hitRobot, height, eye, floorAt, EYE, EYE_LOW, TALL, LOW, RAD, slab, get zone() { return Z; }, get nodes() { return nodes; } };
+  const out = { Sim, NAMES, T, GUNS, TIPS, GEAR, GEARS, POWER, POWERS, MAINS, SIDES, use, ray, trace, rayHand, hitRobot, height, eye, floorAt, EYE, EYE_LOW, TALL, LOW, RAD, slab, get zone() { return Z; }, get nodes() { return nodes; } };
+  out.wrap = wrap;
   if (typeof module !== 'undefined') module.exports = out; else root.SNAP = out;
 })(this);

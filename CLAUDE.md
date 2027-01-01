@@ -35,6 +35,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 |---|---|
 | map.js | The five zones: solids, breakable chunks, ladders, wall toughness (TOUGH) |
 | sim.js | All the rules: movement, weapons, bullets, snaps, gadgets, power-ups, modes, bots. No drawing, so it runs in Node |
+| net.js | Playing with friends: what travels between computers, the host's and a friend's end of a match, and the room with its code. peerjs.min.js beside it makes the connections and loads only when needed |
 | weapons.js | Weapon models, split into body, magazine and spinning part |
 | art.js | Robot body, arms, animated faces, robot paint, city drawing, sky, ink and manga page shader |
 | look.js | The switchable graphics: Low/Medium/High presets, robots drawn in merged batches, contact shadows, lamp glow, frame rate label |
@@ -42,6 +43,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 | game.js | Camera, sound, controls, title screen, menus, HUD |
 
 sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
+Online, `sim.me` is the robot at this computer and is not always number 0; `r.human` means any player, `r.away` a friend's. A new event that others must hear needs a line in WIRE in net.js, and anything new that changes the rules must be decided by the host. Change VERSION in net.js when two versions can't play together.
 Head shapes are in HEADS in art.js, built from stacked outlines; the face and the antennas are laid onto each shell automatically. Antennas are runs of points in ANTENNA and tips are shapes in TOPPER, both in art.js. A tip's front faces -z and its middle sits at the end of the rod.
 Chest shapes are in CHESTS in art.js, built the same way around frame(), which holds the waist, hips, neck and shoulder caps that every chest shares. slab() cuts flat panels out of a shell.
 Arm shapes are in ARMS in art.js, an upper and a fore piece each. They can turn any way round, so every detail sits on both sides.
@@ -54,6 +56,7 @@ TIPS in sim.js says where each barrel ends. It has to match the model in weapons
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
     node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome
+    node checknet.js                       # online matches over a pretend bad connection: everybody must see the same match
     pip install playwright opencv-python && playwright install chromium
     python3 shot.py title menu             # pictures, saved as s_*.png
     python3 shot.py js                     # ladders, demolition, pickups, every gun
