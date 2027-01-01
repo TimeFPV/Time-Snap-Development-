@@ -46,6 +46,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 
 sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
 Online, `sim.me` is the robot at this computer and is not always number 0; `r.human` means any player, `r.away` a friend's. A new event that others must hear needs a line in WIRE in net.js, and anything new that changes the rules must be decided by the host. Change VERSION in net.js when two versions can't play together.
+**After any change in site/, run `node tools/stamp.js` last.** Browsers keep files for ten minutes; the `?v=` marks it writes on every file are what make a normal reload get the update. check.js fails if they're old.
 Online battle royale: every computer works out the same storm from the host's plan (order and ragged edges) and keeps the same list of ghosts, because listen() in storm.js rounds shots the way they travel. Only the host decides which ghost wakes up, and sends its number. Ghosts of earlier matches are the host's, sent along while everybody loads.
 Head shapes are in HEADS in art.js, built from stacked outlines; the face and the antennas are laid onto each shell automatically. Antennas are runs of points in ANTENNA and tips are shapes in TOPPER, both in art.js. A tip's front faces -z and its middle sits at the end of the rod.
 Chest shapes are in CHESTS in art.js, built the same way around frame(), which holds the waist, hips, neck and shoulder caps that every chest shares. slab() cuts flat panels out of a shell.
@@ -64,6 +65,7 @@ TIPS in sim.js says where each barrel ends. It has to match the model in weapons
 
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
+    node tools/stamp.js                    # not a test: writes the file marks, always before publishing
     node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome or the storm. Add a zone's name to check only that one
     node checknet.js                       # online matches over a pretend bad connection: everybody must see the same match
     pip install playwright opencv-python && playwright install chromium
