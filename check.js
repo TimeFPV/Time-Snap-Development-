@@ -1,5 +1,5 @@
 // Quick checks of the rules, no browser needed: node check.js, or node check.js city for one place
-// 1. Nobody ends up stuck inside something solid. 2. Nothing from the past leaves a snap dome.
+// 1. Nobody ends up stuck inside something solid. 2. Nothing from the past leaves a snap dome. 3. Nothing from the past leaves the storm of battle royale, and every match ends.
 const S = require('./site/sim.js'), R = (a, b) => a + Math.random() * (b - a), zones = process.argv[2] ? process.argv[2].split(',') : ['neon', 'garage', 'mall', 'rust', 'plaza', 'city']; let fail = 0;
 for (const zone of zones) {
   const s = new S.Sim({ zone, tune: { mode: 'ffa' } }), m = s.robots[0], I = s.input; s.robots.forEach((r, i) => { if (i) { r.alive = false; r.deadT = 1e9; } }); let steps = 0, inside = 0, stuck = 0;
@@ -14,4 +14,13 @@ let drawn = 0, out = 0; for (const zone of zones) {
   for (let i = 0; i < 4200; i++) { s.step(1 / 60); s.events.length = 0; const a = s.robots[i / 200 % s.robots.length | 0]; if (i > 1200 && i % 200 === 0 && a.alive) s.localSnap(a.x, a.y + .6, a.z, 9, a);
     const far = (u, x, y, z) => { drawn++; if (Math.hypot(x - u.x, y - u.y, z - u.z) > u.r + 1e-6) out++; }; for (const u of s.bursts) for (const b of u.echo) if (b.d > b.in) { const d = Math.min(b.d, b.len), q = b.s; far(u, q.x + q.dx * d, q.y + q.dy * d, q.z + q.dz * d); } for (const g of s.thrown) if (g.dome) far(g.dome, g.x, g.y, g.z); }
 }
-if (out || !drawn) fail++; console.log('snap domes:', out ? `${out} OLD SHOTS GOT OUT` : 'ok', `(${drawn} positions checked)`); process.exit(fail ? 1 : 0);
+if (out || !drawn) fail++; console.log('snap domes:', out ? `${out} OLD SHOTS GOT OUT` : 'ok', `(${drawn} positions checked)`);
+if (zones.includes('city')) { // 3. Battle royale: old shots stay inside the storm, it covers every spot in the end, and somebody always wins
+  let past = [], seen = 0, loose = 0, bad = 0, later = 0; for (const squad of [1, 3, 4]) {
+    const s = new S.Sim({ human: false, zone: 'city', count: 24, past, tune: { mode: 'royale', squad } }), W = s.storm; let last = null;
+    while (!s.over && s.time < 600) { s.step(1 / 60); for (const e of s.drain()) { if (e.type === 'end') last = e; if (e.type === 'die' && e.ago) later++; } for (const b of W.echo) if (b.d > (b.in || 0)) { const d = Math.min(b.d, b.len), q = b.s; seen++; if (W.when(q.x + q.dx * d, q.z + q.dz * d) > s.time + .1) loose++; } }
+    if (!last || !(last.winner || last.team >= 0) || S.nodes.some(n => n.ok && !(W.when(n.x, n.z) < W.full + 1))) bad++; past = [JSON.parse(JSON.stringify(W.memoir(S.GUNS))), ...past];
+  }
+  if (loose || bad || !seen) fail++; console.log('storm:', loose ? `${loose} OLD SHOTS GOT OUT` : bad ? 'A MATCH NEVER ENDED' : 'ok', `(${seen} positions checked, ${later} robots lost to ghosts of earlier matches)`);
+}
+process.exit(fail ? 1 : 0);

@@ -304,6 +304,8 @@
     z.lamps.push([-90, 3.8], [-74, -3.6], [-57.6, 3.2], [-41.4, 7], [41, 7], [55, 3.6], [69, -3.8], [83, 3.4], [96, -4], [-98.4, -33], [-98.4, -12], [-86.8, -48.6], [-54.6, -48.6], [-16.4, -36.6], [16.4, -39.4], [-36.4, -33], [36, -32.6], [-22, -52.6], [26, -52.6], [-15.6, 52.8], [15.6, 40], [-31, 38], [24, 40], [-6.5, 36.1], [6.5, 36.1], [33, 29.4], [-29.6, 29.4]);
     const held = ([x, y, v]) => z.solids.some(b => x > b.x0 - .8 && x < b.x1 + .8 && v > b.z0 - .8 && v < b.z1 + .8 && y > b.y0 - 1 && y < b.y1 + 2); z.cables = z.cables.filter(([p, q]) => held(p) && held(q)); // no wires tied to buildings that stayed behind
     z.sea = L.x0 - .7; z.sides = [[-78, -40], [40, 78]];
+    // the storm's areas in battle royale, and the hour each one lies at from the clock
+    z.areas = [['the Arcade', 12, 0, -41], ['the Garage', 2, 71.8, -27], ['the Rust Yard', 4, 71.8, 31], ['the night market', 6, 0, 45], ['the Sunset Mall', 8, -71.8, 31], ['Neon Row', 10, -71.8, -27]].map(([name, hour, x, z]) => ({ name, hour, x, z })); z.areaAt = (x, y) => Math.abs(x) < 37 ? (y < 2 ? 0 : 3) : x > 0 ? (y < 1 ? 1 : 2) : y < 1 ? 5 : 4;
     z.where = (x, y) => z.parts.find(p => x >= p.x0 && x <= p.x1 && y >= p.z0 && y <= p.z1)?.name || (x < -97 ? 'the sea walk' : Math.abs(x) > 35 && Math.abs(y) < 9.5 ? 'Main Street' : y < -27 ? (x < -38 ? 'Neon Row' : 'the Arcade') : y > 27 ? 'the night market' : 'Clock Plaza');
     return z;
   }

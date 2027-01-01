@@ -20,6 +20,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 /* in play */
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #0009}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 40%,#d1240fb0 100%)}
+#map{position:absolute;left:12px;top:84px;width:214px;padding:5px;line-height:0}#map canvas{position:static;width:100%;height:auto;border-radius:3px}#squad{position:absolute;left:12px;top:212px;display:grid;gap:4px;width:150px;font-size:14px}#squad div{background:#211f27cc;border-radius:4px;padding:2px 9px 5px}#squad i{display:block;height:4px;border-radius:2px;background:#ffb52e}#squad .out{opacity:.55}
+.phone #map{left:150px;top:64px;width:126px;padding:3px}.phone #squad{display:none}#clock.storm{background:#b3261ee6}
 #clock{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:#211f27cc;border-radius:40px;padding:6px 18px 6px 6px;white-space:nowrap}
 #clock.low{top:62px}#clock svg{width:44px;height:44px;flex:none}#clock b{display:block;font:400 24px/1 Anton,Impact,sans-serif}#clock span{font-size:13px;opacity:.9;line-height:1.2;display:block}
 #left{position:absolute;top:12px;left:12px;padding:7px 12px 8px;font:400 26px/1 Anton,Impact,sans-serif}#left small{display:block;font:600 14px "Barlow Semi Condensed",sans-serif;margin-top:4px}
@@ -81,6 +83,7 @@ input[type=text],input:not([type]){font:600 18px "Barlow Semi Condensed",system-
   <div id="scope" hidden><i></i><i></i><i></i></div>
   <div id="teams" hidden><b id="t0">0</b><span id="tt">4:00</span><b id="t1">0</b></div>
   <div id="left" class="chip"><span id="alive">12</span><span id="rl"> robots left</span><small id="score">0 kills</small></div>
+  <div id="map" class="chip" hidden></div><div id="squad"></div>
   <div id="clock"><svg viewBox="-22 -22 44 44"><circle r="20" fill="#fff1dc"/><g stroke="#211f27" stroke-width="2.5"><path d="M0-19v5M0 19v-5M-19 0h5M19 0h-5"/></g><path id="hand" d="M-2.2 4L0-16L2.2 4z" fill="#e2492f"/><circle r="3" fill="#211f27"/></svg><div><b id="next">45</b><span id="reach"></span></div></div>
   <div id="feed"></div>
   <svg id="cross" viewBox="-13 -13 26 26" stroke="#18161b" stroke-width="5"><path d="M0-12v7M0 12v-7M-12 0h7M12 0h-7"/><path stroke="#fff" stroke-width="2.4" d="M0-11.500v6M0 11.500v-6M-11.500 0h6M11.500 0h-6"/></svg>
@@ -102,12 +105,14 @@ input[type=text],input:not([type]){font:600 18px "Barlow Semi Condensed",system-
 <div id="load"><div class="big" id="loadT">Time Snap</div><p id="loadP">Winding the clock</p></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="map.js"></script>
+<script src="storm.js"></script>
 <script src="sim.js"></script>
 <script src="net.js"></script>
 <script src="weapons.js"></script>
 <script src="art.js"></script>
 <script src="look.js"></script>
 <script src="fx.js"></script>
+<script src="stormview.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

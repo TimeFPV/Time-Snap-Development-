@@ -34,12 +34,14 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 | File | What it holds |
 |---|---|
 | map.js | The five zones and the whole city that joins them: solids, breakable chunks, ladders, wall toughness (TOUGH) |
+| storm.js | The storm of battle royale: when it reaches each spot, the order of the areas, the ghosts that fire inside it, and saving a match for the next one. No drawing |
 | sim.js | All the rules: movement, weapons, bullets, snaps, gadgets, power-ups, modes, bots. No drawing, so it runs in Node |
 | net.js | Playing with friends: what travels between computers, the host's and a friend's end of a match, and the room with its code. peerjs.min.js beside it makes the connections and loads only when needed |
 | weapons.js | Weapon models, split into body, magazine and spinning part |
 | art.js | Robot body, arms, animated faces, robot paint, city drawing, sky, ink and manga page shader |
 | look.js | The switchable graphics: Low/Medium/High presets, robots drawn in merged batches, contact shadows, lamp glow, frame rate label |
 | fx.js | Debris physics: rubble, shell casings, magazines, robot parts, smoke, bullet holes |
+| stormview.js | How the storm looks: the paper wall at its edge and the small map. The black-and-white inside is part of the page shader in art.js |
 | game.js | Camera, sound, controls, title screen, menus, HUD |
 
 sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
@@ -52,17 +54,18 @@ Faces: PARTS in art.js says where each yellow shape sits. After changing site/fa
 
 Things you can see but that aren't plain boxes (awnings, peaked roofs, cloth shades, lamp posts, trunks) get their solid shape in fill() in map.js. Anything new that looks like you could stand on it needs one too.
 The whole city is city() in map.js. bring() moves each zone in as it is, so a change to a zone changes the city too: run check.js after it. Keep the order of solids in the five zones as it is unless VERSION in net.js changes, because online play names walls by their place in that list. `big` on a zone turns on what a large map needs: more pickups, robots that start nearer, a sun shadow that follows the camera, drawing in `tiles`. SOLO in game.js lists the places friends can't play in yet.
+Battle royale (mode `royale`) only runs in the city and only solo with bots. `areas` in city() names what the storm takes one at a time, and the storm numbers in T set its timing. Only old bullets stop at the storm's edge; new ones and robots pass. Teammates' ghosts hurt you in this mode only. The last four matches are kept in the browser under `timesnap-past`.
 ray() and trace() in sim.js walk over a grid of squares. Every solid has to be in the zone before done() runs, or bullets miss it.
 
 TIPS in sim.js says where each barrel ends. It has to match the model in weapons.js, because every bullet starts there.
 
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
-    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome. Add a zone's name to check only that one
+    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome or the storm. Add a zone's name to check only that one
     node checknet.js                       # online matches over a pretend bad connection: everybody must see the same match
     pip install playwright opencv-python && playwright install chromium
     python3 shot.py title menu             # pictures, saved as s_*.png
     python3 shot.py js                     # ladders, demolition, pickups, every gun
-    python3 shot.py soak                   # plays all five modes in every zone and the city
+    python3 shot.py soak                   # plays all five modes in every zone and the city, and battle royale
     python3 shot.py line close fp scenes phone zone:neon
 Run them from this folder. window.snapTest in the page exposes the game for tests. Look at the pictures after any visual change.
