@@ -122,18 +122,8 @@ const add = o => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: fa
 const LU = .27, LF = .31, SHOULDER = [.235, 1.245, 0]; // upper arm, forearm
 function robotParts(seg) {
   const P = {}, lo = seg < 10; for (const k of ['torso', 'head', 'thigh', 'shin', 'boot', 'badge', 'upper', 'fore', 'handR', 'handL', 'jet', 'spring']) P[k] = new Bag(); const { torso, head, thigh, shin, boot, badge } = P;
-  // chest with its clock, waist with cables, hips
-  torso.add(soft(.185, .175, .175, 3.4, seg + 2), C.cream, [0, 1.115, 0]); torso.rod([0, .9, 0], [0, 1, 0], .1, C.dark); torso.add(soft(.16, .085, .13, 2.8, seg), C.cream, [0, .845, 0]); torso.rod([0, 1.25, .01], [0, 1.4, .01], .075, C.dark);
-  torso.box(0, 1.02, .165, .19, .16, .05, C.dark); if (!lo) for (let i = 0; i < 3; i++) torso.box(0, .975 + i * .045, .194, .12, .016, .012, C.black);
-  for (const s of [-1, 1]) {
-    torso.add(new THREE.TorusGeometry(.062, .026, 6, lo ? 8 : 14), C.dark, [s * .165, .955, 0]); torso.add(new THREE.TorusGeometry(.05, .017, 6, lo ? 7 : 12), C.dark, [s * .07, 1.33, .07], [0, HALF, 0]); torso.add(soft(.1, .082, .095, 2.5, seg), C.cream, [s * .235, 1.248, 0]);
-    if (!lo) { torso.add(soft(.016, .016, .012, 2, 6), C.dial, [s * .125, 1.225, -.15]); torso.add(soft(.016, .016, .012, 2, 6), C.dial, [s * .125, 1.225, .15]); }
-    badge.add(soft(.107, .05, .102, 2.6, 10), C.trim, [s * .24, 1.302, 0]);
-    P.jet.add(soft(.072, .17, .075, 2.8, 12), C.trim, [s * .1, 1.12, .25]); P.jet.add(new THREE.CylinderGeometry(.04, .065, .09, 12), C.gun, [s * .1, .93, .25]); P.jet.add(new THREE.TorusGeometry(.074, .012, 6, 16), C.brass, [s * .1, 1.17, .25], [HALF, 0, 0]);
-  }
-  badge.add(new THREE.TorusGeometry(.15, .02, 6, 22), C.trim, [0, 1.12, -.205]); badge.box(0, 1.215, .178, .22, .05, .012, C.trim); P.jet.box(0, 1.14, .2, .2, .16, .06, C.gun);
-  torso.add(new THREE.CylinderGeometry(.158, .166, .07, lo ? 12 : 26), C.cream, [0, 1.12, -.17], [HALF, 0, 0]); torso.add(new THREE.CylinderGeometry(.128, .128, .012, lo ? 12 : 26), C.dial, [0, 1.12, -.206], [HALF, 0, 0]);
-  if (!lo) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, r = .108, l = i % 3 ? .018 : .032; torso.box(Math.sin(a) * r, 1.12 + Math.cos(a) * r, -.214, .009, l, .004, C.black, [0, 0, a]); }
+  frame(torso, seg, lo); CHESTS.classic.add(torso, null, lo, seg); CHESTS.classic.trim(badge);
+  for (const s of [-1, 1]) { P.jet.add(soft(.072, .17, .075, 2.8, 12), C.trim, [s * .1, 1.12, .25]); P.jet.add(new THREE.CylinderGeometry(.04, .065, .09, 12), C.gun, [s * .1, .93, .25]); P.jet.add(new THREE.TorusGeometry(.074, .012, 6, 16), C.brass, [s * .1, 1.17, .25], [HALF, 0, 0]); } P.jet.box(0, 1.14, .2, .2, .16, .06, C.gun);
   // head: origin at the neck, 1.36 m up
   head.add(soft(.32, .245, .275, 3.7, seg + 8), C.cream, [0, .25, 0]);
   for (const s of [-1, 1]) {
@@ -171,6 +161,48 @@ Object.assign(TOPPER, { // the front of each one faces the way the robot looks (
   die: b => { b.add(new THREE.OctahedronGeometry(.088), C.cream, [0, .035, 0]); const n = 1 / Math.sqrt(3), at = (sx, sy, sz, list) => { const N = new THREE.Vector3(sx * n, sy * n, sz * n), U = new THREE.Vector3(0, 1, 0).addScaledVector(N, -N.y).normalize(), W = N.clone().cross(U), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), N)); for (const [u, w] of list) { const P = N.clone().multiplyScalar(.088 * n).addScaledVector(U, u).addScaledVector(W, w); b.add(new THREE.CylinderGeometry(.0085, .0085, .005, 8), C.black, [P.x, P.y + .035, P.z], [q.x, q.y, q.z]); } }; const A = [[0, 0]], B = [[0, .018], [0, -.018]], D = [[.022, 0], [-.012, .019], [-.012, -.019]]; at(1, 1, -1, D); at(-1, 1, -1, B); at(1, 1, 1, B); at(-1, 1, 1, A); at(1, -1, -1, A); at(-1, -1, -1, D.map(([u, w]) => [-u, w])); at(1, -1, 1, D.map(([u, w]) => [-u, w])); at(-1, -1, 1, B); b.rod([0, -.06, 0], [0, -.035, 0], .02, C.dark); },
   hourglass: b => { for (const y of [-.042, .122]) b.add(new THREE.CylinderGeometry(.056, .056, .02, 14), C.cream, [0, y, 0]); b.add(new THREE.CylinderGeometry(.044, .009, .072, 12), C.dial, [0, .076, 0]); b.add(new THREE.CylinderGeometry(.009, .044, .072, 12), C.dial, [0, .004, 0]); b.add(new THREE.CylinderGeometry(.0335, .0105, .046, 12), 0xffb52e, [0, .065, 0]); b.add(new THREE.CylinderGeometry(.03, .0465, .026, 12), 0xffb52e, [0, -.018, 0]); for (let i = 0; i < 3; i++) { const a = HALF + i * TAU / 3; b.rod([Math.cos(a) * .049, -.04, Math.sin(a) * .049], [Math.cos(a) * .049, .12, Math.sin(a) * .049], .005, C.brass, .005, 6); } }
 });
+// ---------- chests: one shell each around the same frame. Same neck, shoulders, waist and clock, and no bigger than the first one ----------
+function frame(b, seg, lo) { // what every chest shares: waist with cables, hips, neck, shoulder caps
+  b.rod([0, .9, 0], [0, 1, 0], .1, C.dark); b.add(soft(.16, .085, .13, 2.8, seg), C.cream, [0, .845, 0]); b.rod([0, 1.25, .01], [0, 1.4, .01], .075, C.dark);
+  for (const s of [-1, 1]) { b.add(new THREE.TorusGeometry(.062, .026, 6, lo ? 8 : 14), C.dark, [s * .165, .955, 0]); b.add(new THREE.TorusGeometry(.05, .017, 6, lo ? 7 : 12), C.dark, [s * .07, 1.33, .07], [0, HALF, 0]); b.add(soft(.1, .082, .095, 2.5, seg), C.cream, [s * .235, 1.248, 0]); }
+}
+function clock(b, lo, r, color, deep) { // the two hands are separate, they turn in Body
+  const n = lo ? 12 : 26; b.add(new THREE.CylinderGeometry(r, r + .008, deep, n), color, [0, 1.12, -.205 + deep / 2], [HALF, 0, 0]); b.add(new THREE.CylinderGeometry(.128, .128, .012, n), C.dial, [0, 1.12, -.206], [HALF, 0, 0]);
+  if (!lo) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, r = .108, l = i % 3 ? .018 : .032; b.box(Math.sin(a) * r, 1.12 + Math.cos(a) * r, -.214, .009, l, .004, C.black, [0, 0, a]); }
+}
+const straps = (b, ring, tube) => { for (const s of [-1, 1]) b.add(soft(.107, .05, .102, 2.6, 10), C.trim, [s * .24, 1.302, 0]); b.add(new THREE.TorusGeometry(ring, tube, 6, 22), C.trim, [0, 1.12, -.205]); };
+function slab(g, cuts) { // cuts a flat-sided piece out of a rounded shell. Each cut is [x, y, z, d] and keeps the side where x, y, z times the point is below d
+  const P = g.attributes.position; let T = []; for (let i = 0; i < P.count; i += 3) T.push([0, 1, 2].map(k => [P.getX(i + k), P.getY(i + k), P.getZ(i + k)]));
+  for (const [a, b, c, d] of cuts) { const out = [], rim = [], f = p => p[0] * a + p[1] * b + p[2] * c - d; for (const t of T) { const poly = []; for (let i = 0; i < t.length; i++) { const p = t[i], q = t[(i + 1) % t.length], u = f(p), v = f(q); if (u <= 0) poly.push(p); if (u * v < 0) { const k = u / (u - v), m = p.map((w, j) => w + (q[j] - w) * k); poly.push(m); rim.push(m); } } if (poly.length > 2) out.push(poly); }
+    if (rim.length > 2) { const N = new THREE.Vector3(a, b, c).normalize(), U = (Math.abs(N.y) < .9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).cross(N).normalize(), W = N.clone().cross(U), m = [0, 1, 2].map(j => rim.reduce((s, p) => s + p[j], 0) / rim.length), at = p => { const v = new THREE.Vector3(p[0] - m[0], p[1] - m[1], p[2] - m[2]); return Math.atan2(v.dot(W), v.dot(U)); }; rim.sort((p, q) => at(p) - at(q)); for (let i = 0; i < rim.length; i++) { const p = rim[i], q = rim[(i + 1) % rim.length]; if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1e-5) out.push([m, p, q]); } } T = out; }
+  const pos = []; for (const t of T) for (let i = 1; i + 1 < t.length; i++) pos.push(...t[0], ...t[i], ...t[i + 1]); const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return crease(o);
+}
+const around = (g, a, y) => { const d = [Math.sin(a), 0, -Math.cos(a)]; return touch(g, [d[0] * 2, y, d[2] * 2], [-d[0], 0, -d[2]]); }; // a spot on the shell, a = 0 in front, going round to the robot's sides
+const CHESTS = {
+  classic: { add(b, g, lo, seg) { b.add(soft(.185, .175, .175, 3.4, seg + 2), C.cream, [0, 1.115, 0]); b.box(0, 1.02, .165, .19, .16, .05, C.dark); clock(b, lo, .158, C.cream, .07); if (lo) return; for (let i = 0; i < 3; i++) b.box(0, .975 + i * .045, .194, .12, .016, .012, C.black); for (const q of [-1, 1]) for (const z of [-.15, .15]) b.add(soft(.016, .016, .012, 2, 6), C.dial, [q * .125, 1.225, z]); },
+    trim(b) { straps(b, .15, .02); b.box(0, 1.215, .178, .22, .05, .012, C.trim); } },
+  rivet: { square: 5, levels: [[.935, .125, .11, .11], [.95, .158, .138, .135], [.985, .18, .155, .155], [1.24, .185, .158, .16], [1.272, .165, .142, .145], [1.293, .12, .11, .115]],
+    add(b, g, lo) { b.add(soft(.18, .168, .03, 8, lo ? 12 : 20), C.cream, [0, 1.115, -.155]); clock(b, lo, .142, C.steel, .03); b.add(soft(.135, .13, .02, 7, lo ? 10 : 16), C.cream, [0, 1.11, .158]); for (let i = -1; i < 2; i++) b.box(0, 1.085 + i * .042, .177, .11, .018, .012, C.black);
+      for (const x of [-1, 1]) for (const y of [-1, 1]) { const p = [x * .141, 1.115 + y * .131, -.184]; b.add(new THREE.CylinderGeometry(.021, .024, .018, lo ? 7 : 12), C.steel, p, [-HALF, 0, 0]); if (lo) continue; for (const t of [.6, .6 + HALF]) b.box(p[0], p[1], p[2] - .009, .03, .006, .003, C.black, [0, 0, t]); screw(b, x * .105, 1.11 + y * .1, .177); } },
+    trim(b) { straps(b, .142, .012); b.box(0, 1.19, .18, .13, .03, .01, C.trim); } },
+  streamline: { square: 2.5, levels: [[.905, .02, .1, .03], [.925, .06, .125, .06], [.96, .11, .142, .095], [1.01, .148, .155, .125], [1.07, .172, .165, .15], [1.14, .185, .17, .166], [1.2, .184, .165, .168], [1.245, .165, .148, .155], [1.277, .13, .12, .13], [1.294, .085, .08, .09]],
+    add(b, g, lo) { clock(b, lo, .142, C.steel, .06); b.rod([0, .95, .02], [0, 1.08, .02], .09, C.dark);
+      for (const q of [-1, 1]) { for (const a of [1.02, 1.32]) { const [y0, y1] = a > 1.2 ? [1.155, 1.025] : [1.19, .965], pts = Array.from({ length: lo ? 4 : 9 }, (_, i) => around(g, q * (a - i / (lo ? 3 : 8) * .2), y0 + (y1 - y0) * i / (lo ? 3 : 8))); b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), lo ? 4 : 12, .013, 6), C.cream); for (const p of [pts[0], pts[pts.length - 1]]) b.add(soft(.013, .013, .013, 2, 6), C.cream, p); }
+        for (let i = 0; i < 4; i++) { const y = 1.065 + i * .038, x = q * (.052 + (i === 3 ? -.006 : 0)); b.box(x, y, back(g, x, y) - .001, i === 3 ? .045 : .06, .016, .014, C.black, [0, q * .22, 0]); } }
+      if (lo) return; const seam = [1.27, 1.22, 1.16, 1.1, 1.04, .98, .94].map(y => [0, y, back(g, 0, y)]); for (let i = 1; i < seam.length; i++) b.rod(seam[i - 1], seam[i], .005, C.black, .005, 5); },
+    trim(b, g) { straps(b, .142, .012); for (const q of [-1, 1]) { const p = around(g, q * 2.45, 1.1), w = around(g, q * 2.45, 1.2); b.rod(p, w, .013, C.trim, .013, 6); } } },
+  workshop: { core: true, cut: .05, levels: [[.935, .125, .125, .12], [.985, .178, .162, .158], [1.235, .185, .168, .166], [1.293, .128, .12, .125]],
+    add(b, g, lo) { const P = (cuts, bits = []) => { b.add(slab(g, cuts), C.cream); if (!lo) for (const [x, y, z] of bits) { const f = z < 0; screw(b, x, y, f ? touch(g, [x, y, -2], [0, 0, 1])[2] : back(g, x, y)); } };
+      b.add(soft(.158, .165, .142, 4, lo ? 8 : 12), C.dark, [0, 1.112, 0]); clock(b, lo, .142, C.steel, .075);
+      for (const y of [1.055, 1.1, 1.145]) b.add(soft(.174, .011, .155, 4, lo ? 8 : 16), C.steel, [0, y, -.002]); // the ribs
+      for (const q of [-1, 1]) { P([[-q, 0, 0, -.005], [q * .25, -1, 0, -1.158], [0, 0, 1, .02]], [[q * .135, 1.235, -1]]); P([[-q, 0, 0, -.082], [-q * .2, 1, 0, 1.012], [0, 0, 1, .03]], [[q * .14, 1, -1]]); // front: two up, two down at the sides
+        P([[-q, 0, 0, -.118], [0, -1, 0, -1.125], [0, 0, -1, -.03]], [[q * .148, 1.18, 1]]); P([[-q, 0, 0, -.1], [0, 1, 0, 1.113], [0, 0, -1, -.04]], [[q * .145, 1.02, 1]]); }
+      P([[1, 0, 0, .074], [-1, 0, 0, .074], [0, 1, 0, 1], [0, 0, 1, -.02]]); P([[1, .18, 0, .31], [-1, .18, 0, .31], [1, -.25, 0, -.158], [-1, -.25, 0, -.158], [0, 0, -1, -.04]]); for (let i = -1; i < 2; i++) b.box(i * .033, 1.11, back(g, 0, 1.11), .014, .08, .012, C.black); },
+    trim(b, g) { straps(b, .142, .012); b.box(0, 1.205, back(g, 0, 1.205) + .003, .1, .028, .012, C.trim); } }
+};
+function chests(n, low) { // every chest: the whole torso, its second color parts, and the piece that flies off a wreck
+  const H = { classic: { geo: G.torso, badge: G.badge } }; for (const k in CHESTS) { const d = CHESTS[k], h = H[k] ||= {}; if (d.levels) { const make = (seg, lo) => { const b = new Bag(), g = shell(d.levels, d, seg); frame(b, seg * 2, lo); if (!d.core) b.add(g, C.cream); d.add(b, g, lo); h.g ||= g; return b.geo(); }; h.geo = make(n, false); far.set(h.geo, make(low, true)); const t = new Bag(); d.trim(t, h.g); h.badge = t.geo(); } h.dead = h.geo.clone().translate(0, -1.12, 0); } return H;
+}
 // ---------- heads: one shell shape each. Same neck, height and width as the first one, so nothing about hits changes ----------
 // A shell is a stack of outlines: [height, half width, how far forward, how far back]. square: how boxy the outline is, or cut: how big its flat corners are.
 function shell(levels, { square = 4, cut = 0 }, seg) {
@@ -225,7 +257,7 @@ function antenna(b, rods) { // the first two points are the foot, the last one i
 }
 
 // ---------- paint: every robot has its own coat ----------
-const SUITLESS = { suit: 0xf0cdb0, accent: null, eye: 0xffae1c, pattern: 'plain', head: 'classic', antenna: 'left', topper: 'ball', topper2: 'ball', face: 'neutral' }, PATTERNS = ['plain', 'stripes', 'split', 'dots', 'checks', 'fade'];
+const SUITLESS = { suit: 0xf0cdb0, accent: null, eye: 0xffae1c, pattern: 'plain', head: 'classic', chest: 'classic', antenna: 'left', topper: 'ball', topper2: 'ball', face: 'neutral' }, PATTERNS = ['plain', 'stripes', 'split', 'dots', 'checks', 'fade'];
 function coat() { const m = toon({}, { suit: 1 }); m.paint = { uS: { value: new THREE.Color(C.cream) }, uA: { value: new THREE.Color(C.trim) }, uK: { value: 0 } }; return m; }
 // ---------- faces: the yellow shapes of the sixteen drawings, each one loose on a black glass screen ----------
 const FACE = ['neutral', 'happy', 'excited', 'smug', 'angry', 'focused', 'shocked', 'afraid', 'sad', 'worried', 'confused', 'dizzy', 'pain', 'exhausted', 'laughing', 'offline'];
@@ -285,11 +317,11 @@ function prep(phone) {
   const n = phone ? 11 : 14, p = robotParts(n), q = robotParts(8); G = { gun: {}, mag: {}, spin: null, topper: {} }; far.clear(); for (const k in p) { G[k] = p[k].geo(); far.set(G[k], q[k].geo()); } bodyMat = toon(); gunMat = bodyMat;
   for (const k in WEAPONS.HOLD) { let b = new Bag(); WEAPONS.build(b, k, [0, 0, 0]); G.gun[k] = b.geo(); b = new Bag(); WEAPONS.build(b, k, [0, 0, 0], 'mag'); G.mag[k] = b.p.length ? b.geo() : null; } { const b = new Bag(); WEAPONS.build(b, 'minigun', [0, 0, 0], 'spin'); G.spin = b.geo(); }
   G.pick = {}; for (const k in G.gun) { const b = new Bag(); WEAPONS.build(b, k, [0, 0, 0]); WEAPONS.build(b, k, [0, 0, 0], 'mag'); if (k === 'minigun') b.add(G.spin, 0xffffff, [0, .05, -.26]); G.pick[k] = b.geo(); }
-  G.chest = G.torso.clone().translate(0, -1.12, 0); G.bigfoot = G.boot.clone();
+  G.bigfoot = G.boot.clone();
   for (const k in TOPPER) { const b = new Bag(); TOPPER[k](b); G.topper[k] = b.geo(); } const bl = w => { const b = new Bag(); WEAPONS.blade(b, w); return b.geo(); }; G.blade = bl(1); G.halo = bl(3.4); bladeMat = flat({ color: 0xffa6d6 }, { id: .99 }); haloMat = add({ color: 0xff2f92, opacity: .75, side: THREE.DoubleSide });
   screenGeo = new THREE.PlaneGeometry(1, 1, 12, 8); const S = screenGeo.attributes.position; // sits on the curve of the head
   for (let i = 0; i < S.count; i++) { const x = S.getX(i) * -.445, y = S.getY(i) * .345; S.setXYZ(i, x, .235 + y, -.275 * Math.pow(Math.max(.05, 1 - Math.abs(x / .32) ** 3.7 - Math.abs((y - .015) / .245) ** 3.7), 1 / 3.7) - .006); }
-  const h = new Bag(); h.box(0, .04, 0, .011, .08, .006, C.black); handGeo = [h.geo()]; const m = new Bag(); m.box(0, .03, 0, .014, .06, .006, C.black); handGeo.push(m.geo()); G.heads = heads(n >> 1, 4);
+  const h = new Bag(); h.box(0, .04, 0, .011, .08, .006, C.black); handGeo = [h.geo()]; const m = new Bag(); m.box(0, .03, 0, .014, .06, .006, C.black); handGeo.push(m.geo()); G.heads = heads(n >> 1, 4); G.chests = chests(n >> 1, 4);
 }
 const ease = (a, b, k) => a + (b - a) * Math.min(1, k), clampA = (v, m) => Math.max(-m, Math.min(m, v)), turnA = a => Math.atan2(Math.sin(a), Math.cos(a)), smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
@@ -325,7 +357,7 @@ class Body {
     this.hands = handGeo.map(g => { const h = m(g, this.top, 1.12, 0, bodyMat); h.position.z = -.216; return h; }); Object.assign(this, { tick: Math.random() * 9, walk: Math.random() * 6, roll: 0, lean: 0, hy: 0, sl: 0, rn: 0, sq: 0, tuck: 0, k: 0, vf: 0, spin: 0, beat: Math.random() * 3, twist: 0, ld: 0 }); this.dress(SUITLESS); this.look('neutral'); scene.add(this.g);
   }
   look(name) { this.now = name; }
-  dress(o) { const p = this.mat.paint; this.wear = o; p.uS.value.set(o.suit); p.uA.value.set(o.accent ?? o.suit); p.uK.value = Math.max(0, PATTERNS.indexOf(o.pattern)); this.badge.visible = this.ears.visible = o.accent !== null && o.accent !== undefined; this.face.uniforms.tint.value.set(o.eye ?? 0xffae1c); this.kind = ANTENNA[o.antenna] ? o.antenna : 'left'; const H = this.shape = G.heads[o.head] || G.heads.classic; this.head.geometry = H.geo; this.screen.geometry = H.screen; this.ears.geometry = H.ears; this.antenna.geometry = H.antenna[this.kind]; this.tips.forEach((t, i) => { const rod = H.rods[this.kind][i]; t.visible = !!rod; if (rod) t.position.set(...rod[rod.length - 1]); t.geometry = G.topper[i ? o.topper2 : o.topper] || G.topper.ball; }); }
+  dress(o) { const p = this.mat.paint; this.wear = o; p.uS.value.set(o.suit); p.uA.value.set(o.accent ?? o.suit); p.uK.value = Math.max(0, PATTERNS.indexOf(o.pattern)); this.badge.visible = this.ears.visible = o.accent !== null && o.accent !== undefined; this.face.uniforms.tint.value.set(o.eye ?? 0xffae1c); this.kind = ANTENNA[o.antenna] ? o.antenna : 'left'; const T = this.trunk = G.chests[o.chest] || G.chests.classic, H = this.shape = G.heads[o.head] || G.heads.classic; this.torso.geometry = T.geo; this.badge.geometry = T.badge; this.head.geometry = H.geo; this.screen.geometry = H.screen; this.ears.geometry = H.ears; this.antenna.geometry = H.antenna[this.kind]; this.tips.forEach((t, i) => { const rod = H.rods[this.kind][i]; t.visible = !!rod; if (rod) t.position.set(...rod[rod.length - 1]); t.geometry = G.topper[i ? o.topper2 : o.topper] || G.topper.ball; }); }
   xray(on, mat) { // a glowing twin of every big part, drawn only where something is in front of it
     if (!on && !this.twins) return; if (!this.twins) this.twins = [this.torso, this.head, this.antenna, this.arms.gun, ...this.arms.up, ...this.arms.fore, ...this.legs.flatMap(l => [l, l.knee, l.boot])].map(m => { const t = new THREE.Mesh(m.geometry, mat); t.renderOrder = 9; m.add(t); return t; }); for (const t of this.twins) { t.visible = on; if (on) t.geometry = t.parent.geometry; }
   }
@@ -562,5 +594,5 @@ function page(gl, phone) {
       gl.setRenderTarget(rt); gl.clear(); gl.render(scene, camera); gl.setRenderTarget(null); gl.autoClear = false; gl.render(sc, cam);
       u.k.value = was[0]; u.rush.value = was[1]; K.set(was[2]); u.solo.value = 0; camera.layers.mask = was[3]; scene.background = was[4]; gl.autoClear = was[5]; gl.shadowMap.autoUpdate = was[6]; gl.setClearAlpha(was[7]); flash.intensity = was[8]; GLASS.hitK.value = was[9]; body.traverse(o => o.layers.disable(2)); } };
 }
-return { LOOK, GLASS, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), ANTENNAS: Object.keys(ANTENNA), HEADS: Object.keys(HEADS), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
+return { LOOK, GLASS, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), ANTENNAS: Object.keys(ANTENNA), HEADS: Object.keys(HEADS), CHESTS: Object.keys(CHESTS), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
 })();
