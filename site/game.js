@@ -30,8 +30,8 @@ const BOTFACE = ['neutral', 'happy', 'smug', 'angry', 'focused', 'confused', 'ne
 // ---------- scene ----------
 const gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 let dpr = Math.min(devicePixelRatio || 1, phone ? 1.25 : 1.75); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(72, 1, .08, 420); scene.add(cam); scene.fog = new THREE.Fog(0xe07a86, 70, 330);
-const hemi = new THREE.HemisphereLight(0xf0a6cc, 0xc07a86, .84), sun = new THREE.DirectionalLight(0xffc48c, .66); sun.castShadow = true; sun.shadow.mapSize.set(phone ? 1024 : 3072, phone ? 1024 : 3072);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(72, 1, .08, 420); scene.add(cam); scene.fog = new THREE.Fog(0xc6c5bd, 60, 340);
+const hemi = new THREE.HemisphereLight(0xd3dbe2, 0xb0a8a0, .84), sun = new THREE.DirectionalLight(0xffe0b4, .56); sun.castShadow = true; sun.shadow.mapSize.set(phone ? 1024 : 3072, phone ? 1024 : 3072);
 Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 38, bottom: -36, near: 5, far: 170 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .05; scene.add(hemi, sun, sun.target);
 ART.prep(phone); const skyU = ART.sky(scene), ink = ART.page(gl, phone); ink.u.calm.value = calm ? 1 : 0; const { cream: shell, dark: joint, trim, brass, plate } = ART.C, fx = new FX(scene, phone);
 let town = null, zoneKey = '', zone = null;
@@ -107,7 +107,7 @@ fx.onTink = b => { const n = near(b.x, b.z); if (n > .25) tone(n * .05, rnd(2600
 
 // ---------- game state ----------
 let sim, me, bodies = [], fakes = [], mood = {}, hero = null, heroFace = '', mode = 'title', yaw = 0, pitch = 0, snapK = 0, shake = 0, spect = 0, hurtK = 0, markK = 0, callT = 0, overT = 0, recoil = 0, climbK = 0, camD = 3.2, eyeY = 1.55, dip = 0, adsK = 0, sway = 0, side = 0, foot = 0, duck = false, duckAt = 0, warp = 0, lock = null, spinT = 0, raise = 0, trailT = 0, shotCam = null, zoomK = 1;
-const key = {}; let mouse = false, tfire = false, tjump = false, treload = false, stick = null, looks = {}, locked = false, lockFailed = false;
+const key = {}; let tapT = 0, mouse = false, tfire = false, tjump = false, treload = false, stick = null, looks = {}, locked = false, lockFailed = false;
 const team = () => sim.teams, dressAll = () => { bodies.forEach((b, i) => { const r = sim.robots[i], my = r === me; b.dress(team() ? teamCoat(r.team, my) : my ? myCoat() : botCoat(i)); }); const c = team() ? teamCoat(0, true) : myCoat(), p = myMat.paint; p.uS.value.set(c.suit); p.uA.value.set(c.accent ?? c.suit); p.uK.value = Math.max(0, ART.PATTERNS.indexOf(c.pattern)); hero.dress(myCoat()); };
 function begin(human) {
   const snaps = set.snaps === 'auto' ? !['team', 'ffa'].includes(set.mode) : set.snaps === 'on'; pickSides(); town.reset(); fx.clear();
@@ -123,7 +123,8 @@ function play() {
   loadZone(run ? run.list[run.i] : where, () => { begin(true); mode = 'play'; show('menu', false); show('title', false); show('hud', true); show('touch', phone); document.body.classList.toggle('phone', phone); if (team()) { $('t0').style.background = teamCss(0); $('t1').style.background = teamCss(1); }
     call(MAP.names[zoneKey], run ? (run.i === 2 ? 'The clock is open. This is the final.' : `City Run, zone ${run.i + 1} of 3`) : team() ? `You're on the ${hueName(sides[0]).toLowerCase()} team. First to ${sim.T.teamGoal}.` : set.mode === 'ffa' ? `First to ${sim.T.ffaGoal}` : set.mode === 'stand' ? 'The first wave is on its way' : `First snap in ${set.gap} seconds. Remember where you shoot.`, 3.5); });
 }
-function grab() { if (!phone) try { const p = $('view').requestPointerLock(); p?.catch?.(() => { lockFailed = true; }); } catch (e) { lockFailed = true; } }
+// asks for the raw mouse first, without Windows speeding it up
+function grab() { if (!phone) try { const v = $('view'), p = v.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(e => { const q = e.name === 'NotSupportedError' && v.requestPointerLock(); q ? q.catch?.(() => { lockFailed = true; }) : lockFailed = true; }); } catch (e) { lockFailed = true; } }
 
 // ---------- menus ----------
 let tab = 'play', stepN = 0, heroGun = set.main, result = null;
@@ -188,7 +189,7 @@ function scrap(r, e) {
 function handle(e) {
   const w = e.who, mine = w && w === me, v = w ? near(w.x, w.z) : 0;
   switch (e.type) {
-    case 'shot': { const g = e.s.gun, b = BANG[g] || BANG.rifle; hiss(mine ? b[0] : v * b[0] * .8, b[1], mine ? b[2] : b[2] * .6); if (mine) { tone(.18, b[3], 45, .1); recoil = 1; const k = GUNS[g].kick; climbK += k * (w.ads ? .7 : 1); yaw += rnd(-1, 1) * k * .3; if (!calm) shake = Math.max(shake, Math.min(.6, k * 14)); } if (g !== 'crossbow' && blasts.length < 24) blasts.push({ r: w, t: .045, k: g === 'rocket' || g === 'shotgun' || g === 'sniper' || g === 'revolver' ? 1.5 : g === 'pistol' || g === 'smg' ? .8 : 1, a: rnd(0, 6) }); if (g !== 'revolver') eject(w); if (g === 'rocket') for (let i = 0; i < 7; i++) fx.puff(e.s.x - e.s.dx * 1.3, e.s.y - e.s.dy * 1.3, e.s.z - e.s.dz * 1.3, -e.s.dx * rnd(3, 7) + rnd(-1, 1), rnd(-.5, 1), -e.s.dz * rnd(3, 7) + rnd(-1, 1), .1, .6, rnd(.5, .9), 0xd8b8ae); mood[w.id] = ['angry', .5]; break; }
+    case 'shot': { const g = e.s.gun, b = BANG[g] || BANG.rifle; hiss(mine ? b[0] : v * b[0] * .8, b[1], mine ? b[2] : b[2] * .6); if (mine) { tapT = 0; tone(.18, b[3], 45, .1); recoil = 1; const k = GUNS[g].kick; climbK += k * (w.ads ? .7 : 1); yaw += rnd(-1, 1) * k * .3; if (!calm) shake = Math.max(shake, Math.min(.6, k * 14)); } if (g !== 'crossbow' && blasts.length < 24) blasts.push({ r: w, t: .045, k: g === 'rocket' || g === 'shotgun' || g === 'sniper' || g === 'revolver' ? 1.5 : g === 'pistol' || g === 'smg' ? .8 : 1, a: rnd(0, 6) }); if (g !== 'revolver') eject(w); if (g === 'rocket') for (let i = 0; i < 7; i++) fx.puff(e.s.x - e.s.dx * 1.3, e.s.y - e.s.dy * 1.3, e.s.z - e.s.dz * 1.3, -e.s.dx * rnd(3, 7) + rnd(-1, 1), rnd(-.5, 1), -e.s.dz * rnd(3, 7) + rnd(-1, 1), .1, .6, rnd(.5, .9), 0xd8b8ae); mood[w.id] = ['angry', .5]; break; }
     case 'swing': hiss(mine ? .4 : v * .4, .18, 1800, 'bandpass', 1.6); if (mine) { tone(.12, 900, 260, .16, 'sawtooth'); recoil = .5; } break;
     case 'reload': if (w.gun !== 'crossbow') setTimeout(() => { const n = mine ? .3 : near(w.x, w.z) * .2; hiss(n, .05, 2400, 'bandpass'); tone(n * .4, 700, 300, .04); }, GUNS[e.gun].reload * 150); setTimeout(() => { if (w.reloadT > 0 || mine) { const n = mine ? .4 : near(w.x, w.z) * .25; hiss(n, .06, 1700, 'bandpass'); tone(n * .5, 300, 900, .05); } }, GUNS[e.gun].reload * 760); break;
     case 'echoShot': { const n = near(e.s.x, e.s.z); hiss(n * .32, .2, 900, 'bandpass', .6); if (n > .4) tone(n * .06, 900, 300, .12, 'sine'); break; }
@@ -248,7 +249,7 @@ function swapCam() { change('cam', set.cam === 'third' ? 'first' : 'third'); }
 document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === $('view'); if (locked) lockFailed = false; if (was && !locked && mode === 'play' && (me?.alive || sim.lives) && !sim.over) pause(); }); document.addEventListener('pointerlockerror', () => { lockFailed = true; }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 const feel = () => .0022 * set.sens * cam.fov / 76;
 addEventListener('mousemove', e => { if (mode !== 'play' || phone || (!locked && !lockFailed)) return; yaw -= e.movementX * feel(); pitch = clamp(pitch - e.movementY * feel(), -1.35, 1.35); });
-$('view').addEventListener('mousedown', e => { if (mode !== 'play' || phone) return; if (!locked) { const free = lockFailed; grab(); if (!free) return; } if (e.button === 0) mouse = true; if (e.button === 2) key.Aim = true; });
+$('view').addEventListener('mousedown', e => { if (mode !== 'play' || phone) return; if (!locked) { const free = lockFailed; grab(); if (!free) return; } if (e.button === 0) { mouse = true; tapT = .16; if (me) me.held = false; } if (e.button === 2) key.Aim = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouse = false; if (e.button === 2) key.Aim = false; }); addEventListener('contextmenu', e => e.preventDefault());
 if (phone) {
   const v = $('view'); v.addEventListener('pointerdown', e => { if (mode !== 'play') return; v.setPointerCapture(e.pointerId); if (e.clientX < innerWidth * .45 && !stick) { stick = { id: e.pointerId, x: e.clientX, y: e.clientY, mx: 0, my: 0 }; $('stick').style.left = e.clientX + 'px'; $('stick').style.top = e.clientY + 'px'; show('stick', true); $('stick').firstChild.style.transform = ''; } else looks[e.pointerId] = [e.clientX, e.clientY]; });
@@ -264,7 +265,7 @@ function aim(r) {
   const c = Math.cos(pitch), dx = -Math.sin(yaw) * c, dy = Math.sin(pitch), dz = -Math.cos(yaw) * c, skip = through ? 0 : camD + .4, ox = r.x + camAt.x + dx * skip, oy = r.y + camAt.y + dy * skip, oz = r.z + camAt.z + dz * skip, M = sim.muzzle(r);
   if (lock?.alive) { const g = GUNS[r.gun], d = Math.hypot(lock.x - r.x, lock.z - r.z), t = g.speed ? d / g.speed : 0, arc = g.arc ? d * d / g.speed / g.speed * 10 - 3 * t : 0; return to(lock.x + lock.vx * t, lock.y + (g.boom ? .3 : SNAP.height(lock) * .68) + arc, lock.z + lock.vz * t); }
   let d = ray(ox, oy, oz, dx, dy, dz, 120), pad = phone ? .5 : 0;
-  for (const o of sim.robots) if (o.alive && sim.foes(o, r)) { let t = SNAP.hitRobot(o, ox, oy, oz, dx, dy, dz); if (t < 0 && pad) { t = slab(ox, oy, oz, dx, dy, dz, o.x - .42 - pad, o.y - .2, o.z - .42 - pad, o.x + .42 + pad, o.y + SNAP.height(o) + pad, o.z + .42 + pad); if (t >= 0 && t < d) return to(o.x, o.y + SNAP.height(o) * .6, o.z); } if (t >= 0 && t < d) d = t; }
+  for (const o of sim.robots) if (o.alive && sim.foes(o, r)) { let t = SNAP.hitRobot(o, ox, oy, oz, dx, dy, dz, sim.T.kindness); if (t < 0 && pad) { t = slab(ox, oy, oz, dx, dy, dz, o.x - .42 - pad, o.y - .2, o.z - .42 - pad, o.x + .42 + pad, o.y + SNAP.height(o) + pad, o.z + .42 + pad); if (t >= 0 && t < d) return to(o.x, o.y + SNAP.height(o) * .6, o.z); } if (t >= 0 && t < d) d = t; }
   d = Math.max(d, 1 - (ox - M.x) * dx - (oy - M.y) * dy - (oz - M.z) * dz); // something right in your face: aim at a spot a metre past the barrel, so shots never fly off sideways
   return to(ox + dx * d, oy + dy * d, oz + dz * d);
   function to(x, y, z) { aimAt.x = x; aimAt.y = y; aimAt.z = z; const a = [x - M.x, y - M.y, z - M.z], l = Math.hypot(...a); return l < .3 ? [dx, dy, dz] : a.map(q => q / l); }
@@ -284,9 +285,9 @@ function step(dt) {
   if (mode === 'play') {
     const i = sim.input, k = (a, b) => (key[a] || key[b] ? 1 : 0), turn = 2.2 * dt; if (key.ArrowLeft) yaw += turn; if (key.ArrowRight) yaw -= turn; if (key.ArrowUp) pitch = Math.min(1.35, pitch + turn * .6); if (key.ArrowDown) pitch = Math.max(-1.35, pitch - turn * .6); lockOn(dt);
     const up = climbK * Math.min(1, dt * 18); pitch = clamp(pitch + up, -1.35, 1.35); climbK -= up; // recoil lifts the view a little, smoothly
-    i.mx = stick ? stick.mx : k('KeyD') - k('KeyA'); i.mz = stick ? stick.my : k('KeyS') - k('KeyW'); i.yaw = yaw; i.pitch = pitch; i.fire = mouse || tfire || !!key.Fire; i.ads = !!key.Aim; i.jump = !!key.Space || tjump; i.sprint = k('ShiftLeft', 'ShiftRight') > 0 || !!stick?.full; i.crouch = duck; i.reload = !!key.KeyR || treload; treload = false;
+    i.mx = stick ? stick.mx : k('KeyD') - k('KeyA'); i.mz = stick ? stick.my : k('KeyS') - k('KeyW'); i.yaw = yaw; i.pitch = pitch; i.fire = mouse || tfire || !!key.Fire || (tapT -= dt) > 0; i.ads = !!key.Aim; i.jump = !!key.Space || tjump; i.sprint = k('ShiftLeft', 'ShiftRight') > 0 || !!stick?.full; i.crouch = duck; i.reload = !!key.KeyR || treload; treload = false;
   }
-  if (mode === 'pause') return; acc = Math.min(.1, acc + dt); while (acc >= 1 / 60) { acc -= 1 / 60; sim.step(1 / 60); if (!(me?.pow?.id === 'jet')) tjump = false; } for (const e of sim.drain()) handle(e); if (overT > 0 && (overT -= dt) <= 0) return finish(); if (!me && sim.time > 170) begin(false);
+  if (mode === 'pause') return; acc = Math.min(.1, acc + dt); while (acc >= 1 / 60) { acc -= 1 / 60; for (const r of sim.robots) { r.px = r.x; r.py = r.y; r.pz = r.z; } sim.step(1 / 60); if (!(me?.pow?.id === 'jet')) tjump = false; } for (const e of sim.drain()) handle(e); if (overT > 0 && (overT -= dt) <= 0) return finish(); if (!me && sim.time > 170) begin(false);
   fx.step(dt); trailT -= dt; const puffNow = trailT <= 0; if (puffNow) trailT = .035;
   if (puffNow) { for (const [l, old] of [[sim.live, 0], [sim.echo, 1], ...sim.bursts.map(u => [u.echo, 1])]) for (const b of l) if (b.s.gun === 'rocket' && b.d > .5 + (b.in || 0) && b.d < (b.out ?? 1e9)) fx.puff(b.s.x + b.s.dx * (b.d - .5), b.s.y + b.s.dy * (b.d - .5), b.s.z + b.s.dz * (b.d - .5), rnd(-.4, .4), rnd(0, .5), rnd(-.4, .4), .09, .3, rnd(.4, .8), old ? 0x7fd0ff : 0xcbb0b4);
     for (const r of sim.robots) if (r.alive && r.jet) { const c = Math.cos(r.yaw), s = Math.sin(r.yaw); for (const q of [-.1, .1]) fx.puff(r.x + s * .25 + c * q, r.y + .85, r.z + c * .25 - s * q, r.vx * .3, -4, r.vz * .3, .07, .25, .22, any([0xfff0b0, 0xffb02e, 0xff6a2a])); hiss(near(r.x, r.z) * .16, .09, 700); } }
@@ -319,10 +320,15 @@ function shots(dt) { // after the camera, so every streak can start at the barre
   const home = p => 1 - p * p * (3 - 2 * p); if (sim.phase === 'rewind') { const k = home(Math.min(1, sim.phaseT / sim.T.rewind)); for (const s of sim.back) old(s, s.len * k, 0, s.len); } else again(sim.echo);
   for (const u of sim.bursts) if (u.phase === 'rewind') { const k = home(Math.min(1, u.t / u.rewind)); for (const h of u.back) { const end = Math.min(h.out, h.s.len); if (!h.g) old(h.s, h.in + (end - h.in) * k, h.in, end); } } else again(u.echo);
   for (let i = 0; i < n; i++) { echoM.getMatrixAt(i, O.matrix); haloM.setMatrixAt(i, O.matrix); } echoM.count = haloM.count = n; n = 0;
-  for (const f of blasts) if (f.r.alive && tipOf(f.r, V, W)) { const mine = f.r === me && through, k = (mine ? .11 : .2) * f.k * (mine && adsK > .5 ? .6 : 1) * (.7 + Math.random() * .5); O.position.copy(V); O.lookAt(Q3.copy(V).add(W)); O.rotateZ(f.a); O.scale.setScalar(k); O.updateMatrix(); if (!(mine && scopedIn)) flashM.setMatrixAt(n++, O.matrix); if (f.r === me) { flash.position.copy(V); flash.color.set(0xffc36b); flash.intensity = 2.4; } f.t -= dt; }
+  for (const f of blasts) if (f.r.alive && tipOf(f.r, V, W)) { const mine = f.r === me && through, k = (mine ? .11 : .2) * f.k * (mine && adsK > .5 ? .6 : 1) * (.7 + Math.random() * .5); O.position.copy(V); O.lookAt(Q3.copy(V).add(W)); O.rotateZ(f.a); O.scale.setScalar(k); O.updateMatrix(); if (!(mine && scopedIn)) flashM.setMatrixAt(n++, O.matrix); if (f.r === me) { flash.position.copy(V); flash.color.set(0xffc36b); flash.intensity = 1; } f.t -= dt; }
   blasts = blasts.filter(f => f.t > 0 && f.r.alive); flashM.count = n; for (const m of [liveM, echoM, haloM, rocketM, flashM]) m.instanceMatrix.needsUpdate = true;
 }
+// The rules tick 60 times a second. On a faster screen, draw everybody part way between two ticks, so nothing stutters
 function render(dt, t) {
+  const k = Math.min(1, acc * 60), real = []; for (const r of sim.robots) { const dx = r.x - r.px, dy = r.y - r.py, dz = r.z - r.pz; if (r.alive && Math.hypot(dx, dy, dz) < 1) { real.push([r, r.x, r.y, r.z]); r.x = r.px + dx * k; r.y = r.py + dy * k; r.z = r.pz + dz * k; } }
+  frame(dt, t); for (const [r, x, y, z] of real) { r.x = x; r.y = y; r.z = z; }
+}
+function frame(dt, t) {
   const snapping = sim.phase !== 'run', small = innerWidth < 700, inMenu = mode === 'menu', front = inMenu || mode === 'title'; snapK = lerp(snapK, snapping ? 1 : 0, Math.min(1, dt * (snapping ? 3 : 1.6))); skyU.k.value = ink.u.k.value = snapK; skyU.t.value = ink.u.t.value = t;
   ink.u.rush.value = lerp(ink.u.rush.value, sim.phase === 'rewind' ? 1 : sim.phase === 'replay' ? .55 : 0, Math.min(1, dt * 6)); if (town.hand) town.hand.rotation.y = -sim.turn * Math.PI * 2;
   for (const { e, o } of town.era) { const up = e.y1 > e.ruin + .1; o.scale.y = lerp(o.scale.y, up ? 1 : .01, Math.min(1, dt * (up ? 7 : 40))); o.visible = o.scale.y > .05; }

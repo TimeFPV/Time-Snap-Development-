@@ -1,7 +1,7 @@
 // The five zones. Each one is its own arena: every solid thing in it, plus what to paint on the ground.
 // West is -x (the sea and the sunset), north is -z. Metres.
 (function (root) {
-  const K = { stone: 0xc79a93, mauve: 0xa9727f, plum: 0x7a4668, pink: 0xd9548a, hot: 0xc23a82, teal: 0x5f958c, cream: 0xe3bd9f, rust: 0xb4523f, orange: 0xe0703a, metal: 0x4b3645, dark: 0x35242f, crate: 0x8a5a4c, olive: 0x7d7a45, grey: 0x9b8088, sand: 0xd9a07e, white: 0xe9d6c6, wine: 0x8f2f56 };
+  const K = { stone: 0xb3a99b, mauve: 0x94887f, plum: 0x5f5b62, pink: 0xb98a74, hot: 0xa0604c, teal: 0x5f807b, cream: 0xd8cab2, rust: 0x95553f, orange: 0xbf7d4a, metal: 0x474a50, dark: 0x2e2d32, crate: 0x8a6c4f, olive: 0x747350, grey: 0x8f9091, sand: 0xc8b08c, white: 0xe3dccf, wine: 0x70443f };
   const RUBBLE = .45, WHOLE = 2.9;
   // how much each kind of thing can take before a piece of it breaks away
   const TOUGH = { wall: 120, front: 90, diner: 90, tin: 105, sill: 60, rail: 65, parapet: 150, barrier: 150, crate: 55, stall: 45, counter: 55, shelf: 40, planter: 140, hutwall: 130, ac: 60, hut: 120 };
