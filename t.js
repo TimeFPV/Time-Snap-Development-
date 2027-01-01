@@ -3,7 +3,7 @@ const K=(c,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c}));
 T.set.mode='ffa';T.set.snaps='auto';T.set.cam='third';
 const place=(x,y,z,yaw,p=0)=>{Object.assign(T.me,{x,y,z,vx:0,vy:0,vz:0,hp:100,alive:true,ground:true,slideT:0,cr:0,onLadder:null});T.look(yaw,p)};
 // ladders in every zone
-for(const z of ['neon','garage','mall','rust','plaza']){await T.go(z);clear();const r=[];for(const l of SNAP.zone.ladders){place(l.x+l.nx*1.1,l.y0,l.z+l.nz*1.1,Math.atan2(l.nx,l.nz));K('KeyW',1);let t=0;while(t<300&&!(T.me.y>=l.y1-1.1&&T.me.ground)){st(1);t++}st(12);K('KeyW',0);st(20);const up=T.me.y;r.push((up>=l.y1-1.1?'ok':'FAIL y='+up.toFixed(1)+' of '+l.y1)+'/'+(t/60).toFixed(1)+'s')}log('ladders',z,r.join(' '))}
+for(const z of ['neon','garage','mall','rust','plaza','city']){await T.go(z);clear();const r=[];for(const l of SNAP.zone.ladders){place(l.x+l.nx*1.1,l.y0,l.z+l.nz*1.1,Math.atan2(l.nx,l.nz));K('KeyW',1);let t=0;while(t<300&&!(T.me.y>=l.y1-1.1&&T.me.ground)){st(1);t++}st(12);K('KeyW',0);st(20);const up=T.me.y;r.push((up>=l.y1-1.1?'ok':'FAIL y='+up.toFixed(1)+' of '+l.y1)+'/'+(t/60).toFixed(1)+'s')}log('ladders',z,r.join(' '))}
 // rocket through a wall, then Era Shift
 await T.go('neon');clear();const br=SNAP.zone.breaks.filter(b=>b.kind==='wall'&&b.y0<.2);log('breakable pieces',SNAP.zone.breaks.length);
 let hitOne=null;for(const b of br){const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=cx+dx*7,z=cz+dz*7;if(Math.abs(SNAP.floorAt(x,z,.3))<.1&&SNAP.nodes.some(n=>n.ok&&n.y<.1&&Math.hypot(n.x-x,n.z-z)<.7)&&Math.abs(SNAP.ray(x,1,z,-dx,0,-dz,9)-(7-(dx?(b.x1-b.x0):(b.z1-b.z0))/2))<.1){hitOne={b,x,z,yaw:Math.atan2(dx,dz)};break}}if(hitOne)break}
