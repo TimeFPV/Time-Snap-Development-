@@ -22,12 +22,12 @@ https://claude.ai/artifact/3AM16htzSVS6WKcyri92AJ (private, titled "Time Snap pr
 15. **Version 5.1, bots in mixed parts.** Every match deals the bots new parts, no two with the same set, and their paint shifts too. In team battle only the parts differ. My robot has Random, Undo and Reset; the expression stays as it is for Random and Reset. That finishes the robot parts plan. With 11 robots in view the game makes about 200 draw calls instead of 113; not measured on a real graphics card.
 16. **Version 5.2, ghost names.** Nearby ghosts in plain sight carry the name of whoever fired (ghostTags() in game.js), white for your own. Death messages and the kill list say whose ghost it was, how long ago, and who brought it back with time gear. No rules changed.
 17. **Version 6.0, playing with friends.** A Friends tab: one player hosts, the others type a five-letter code. 2 to 8 players, bots up to 12, team battle and deathmatch. It all lives in net.js. The match runs on the host's computer; each friend's computer moves its own robot and says what its new bullets hit, and the host decides the rest. A bot takes over when a friend leaves; when the host leaves the match ends. Joining halfway through a match isn't possible, you wait in the room. PeerJS 1.5.5 comes along as site/peerjs.min.js and loads only when a room is opened. **Not tested yet over the real internet**: here it ran in several browsers on one computer with added delay, against a local matchmaking server. It can't work on claude.ai test links, which block direct connections, so it goes out as the itch.io zip.
+18. **Version 6.1, the whole city.** All five zones on one map, joined by streets around the clock, as a seventh choice under Pick a place. New between them: a main street with gates, a raised walkway from Neon Row's roofs past the plaza to the Garage's second deck, an arcade hall, grand steps, a covered market, a car park and a walk along the sea. Solo with bots in every mode except City Run. 24 robots or 12, picked on the loadout step (Last Stand always uses 12). The five old zones and online play are unchanged. Measured in a cloud browser without a graphics card: the city draws about twice as much as Neon Row, and 24 robots add about a tenth on top of 12. Real frame rate on a PC is still to be seen.
 
 ## Agreed for later, not built yet (1 January 2027)
 Time wants these. Each step still needs its own plan and okay:
-1. All five zones joined into one city around the clock.
-2. Battle royale on it: the circle starts at the clock and spreads outward. Inside it ghosts from this match and from earlier matches fire again. Solos, duos, trios and squads. Teammates' ghosts hurt you only in this mode; everywhere else they stay harmless.
-3. Battle royale online, and the other modes online once the connection feels good.
+1. Battle royale on the whole city (built in 6.1): the circle starts at the clock and spreads outward. Inside it ghosts from this match and from earlier matches fire again. Solos, duos, trios and squads. Teammates' ghosts hurt you only in this mode; everywhere else they stay harmless.
+2. Battle royale online, and the other modes online once the connection feels good.
 
 ## What he likes
 The maps, the sliding, and the extraction, last robot running and team battle modes.
@@ -37,7 +37,7 @@ Movement ("still needs a little work"), the gap between wrist and hand (rebuilt 
 
 ## What's in the game now
 - **Modes:** extraction, last robot running, team battle, deathmatch, Last Stand (waves). City Run chains two districts and then Clock Plaza.
-- **Zones:** Neon Row, The Garage, Sunset Mall, Rust Yard, Clock Plaza.
+- **Zones:** Neon Row, The Garage, Sunset Mall, Rust Yard, Clock Plaza, and The Whole City, which joins them (solo only).
 - **Weapons:** machine gun, SMG, burst rifle, shotgun, minigun, sniper, crossbow, bouncer, delay rifle, rocket launcher, grenade launcher, pistol, revolver, laser knife.
 - **Time gear:** snap grenade, slow bubble, recall, echo, snap trigger, era shift.
 - **Power-ups:** jetpack, X-ray eyes, jump boots, ace aim, iron shell.

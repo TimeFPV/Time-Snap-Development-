@@ -54,7 +54,7 @@
   };
   const POWERS = Object.keys(POWER);
 
-  let Z, L, HD, nodes = [], floors, GX, GZ, gx, gz, from, queue;
+  let Z, L, HD, nodes = [], floors, GX, GZ, gx, gz, from, queue, start, next;
   const cache = {};
 
   function slab(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
@@ -64,11 +64,27 @@
     if (dy > 1e-9 || dy < -1e-9) { a = (y0 - oy) / dy; b = (y1 - oy) / dy; if (a > b) { const s = a; a = b; b = s; } if (a > lo) lo = a; if (b < hi) hi = b; if (lo > hi) return -1; } else if (oy < y0 || oy > y1) return -1;
     return lo;
   }
-  const through = (list, ox, oy, oz, dx, dy, dz, best) => { for (const k of list) { const t = slab(ox, oy, oz, dx, dy, dz, k.x0, k.y0, k.z0, k.x1, k.y1, k.z1); if (t >= 0 && t < best) best = t; } return best; };
+  // Follow a line through the map. The ground is cut into squares that each know what stands on them, so only the boxes along the way are looked at, however big the map is
+  const SQ = 4; let hitBox = null, tick = 0;
+  function squares(zone) {
+    const B = zone.solids; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const b of B) { x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); z0 = Math.min(z0, b.z0); z1 = Math.max(z1, b.z1); } x0 -= 1; z0 -= 1; const nx = Math.ceil((x1 + 1 - x0) / SQ), nz = Math.ceil((z1 + 1 - z0) / SQ), bin = Array.from({ length: nx * nz }, () => []);
+    B.forEach((b, i) => { b.n = i; b.seen = 0; for (let j = Math.floor((b.z0 - .01 - z0) / SQ); j <= Math.floor((b.z1 + .01 - z0) / SQ); j++) for (let k = Math.floor((b.x0 - .01 - x0) / SQ); k <= Math.floor((b.x1 + .01 - x0) / SQ); k++) bin[j * nx + k].push(b); }); return { x0, z0, nx, nz, x1: x0 + nx * SQ, z1: z0 + nz * SQ, bin };
+  }
+  function cast(ox, oy, oz, dx, dy, dz, best) { // how far until the first box. hitBox is that box
+    hitBox = null; const G = Z.squares; let t0 = 0, t1 = best, a, b;
+    if (dx > 1e-9 || dx < -1e-9) { a = (G.x0 - ox) / dx; b = (G.x1 - ox) / dx; if (a > b) { const s = a; a = b; b = s; } if (a > t0) t0 = a; if (b < t1) t1 = b; } else if (ox < G.x0 || ox > G.x1) return best;
+    if (dz > 1e-9 || dz < -1e-9) { a = (G.z0 - oz) / dz; b = (G.z1 - oz) / dz; if (a > b) { const s = a; a = b; b = s; } if (a > t0) t0 = a; if (b < t1) t1 = b; } else if (oz < G.z0 || oz > G.z1) return best;
+    if (!(t0 <= t1)) return best; let i = Math.max(0, Math.min(G.nx - 1, Math.floor((ox + dx * t0 - G.x0) / SQ))), j = Math.max(0, Math.min(G.nz - 1, Math.floor((oz + dz * t0 - G.z0) / SQ))); tick++;
+    const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, flatX = Math.abs(dx) <= 1e-9, flatZ = Math.abs(dz) <= 1e-9, ex = flatX ? Infinity : SQ / Math.abs(dx), ez = flatZ ? Infinity : SQ / Math.abs(dz); let tx = flatX ? Infinity : (G.x0 + (i + (sx > 0 ? 1 : 0)) * SQ - ox) / dx, tz = flatZ ? Infinity : (G.z0 + (j + (sz > 0 ? 1 : 0)) * SQ - oz) / dz;
+    for (;;) {
+      for (const k of G.bin[j * G.nx + i]) { if (k.seen === tick) continue; k.seen = tick; const t = slab(ox, oy, oz, dx, dy, dz, k.x0, k.y0, k.z0, k.x1, k.y1, k.z1); if (t >= 0 && (t < best || (hitBox && t === best && k.n < hitBox.n))) { best = t; hitBox = k; } }
+      if (tx < tz) { if (tx > best || tx > t1) break; i += sx; tx += ex; if (i < 0 || i >= G.nx) break; } else { if (tz > best || tz > t1 || tz === Infinity) break; j += sz; tz += ez; if (j < 0 || j >= G.nz) break; }
+    } return best;
+  }
   const floorHit = (oy, dy, max) => dy < -1e-6 ? Math.min(max, -oy / dy) : max;
-  const ray = (ox, oy, oz, dx, dy, dz, max) => through(Z.solids, ox, oy, oz, dx, dy, dz, floorHit(oy, dy, max));       // the world as it is right now
+  const ray = (ox, oy, oz, dx, dy, dz, max) => cast(ox, oy, oz, dx, dy, dz, floorHit(oy, dy, max));       // the world as it is right now
   function trace(ox, oy, oz, dx, dy, dz, max) { // like ray, but also says what was hit and on which side
-    let best = floorHit(oy, dy, max), box = null, axis = best < max ? 'y' : ''; for (const k of Z.solids) { const t = slab(ox, oy, oz, dx, dy, dz, k.x0, k.y0, k.z0, k.x1, k.y1, k.z1); if (t >= 0 && t < best) { best = t; box = k; } }
+    const low = floorHit(oy, dy, max), best = cast(ox, oy, oz, dx, dy, dz, low), box = hitBox; let axis = low < max ? 'y' : '';
     if (box) { const x = ox + dx * best, y = oy + dy * best, z = oz + dz * best, e = Math.min(Math.abs(x - box.x0), Math.abs(x - box.x1)), f = Math.min(Math.abs(y - box.y0), Math.abs(y - box.y1)), g = Math.min(Math.abs(z - box.z0), Math.abs(z - box.z1)); axis = e < f && e < g ? 'x' : f < g ? 'y' : 'z'; } return { t: best, box, axis };
   }
   function rayHand(turn, ox, oy, oz, dx, dy, dz) { // the giant clock hand is solid and always moving
@@ -82,8 +98,8 @@
   const fits = (x, y, z, r, h = TALL) => !Z.near(x, z).some(b => y < (b.kind === 'era' ? b.whole : b.y1) - STEP && y + h > b.y0 && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r);
   const floorAt = (x, z, y) => { let f = 0; for (const b of Z.near(x, z)) if (b.y1 > f && b.y1 <= y + STEP + .001 && x >= b.x0 - .01 && x <= b.x1 + .01 && z >= b.z0 - .01 && z <= b.z1 + .01) f = b.y1; return f; };
   function use(key) {
-    if (!cache[key]) { const zone = MAP.make[key](); Z = zone; L = zone.limit; build(zone); cache[key] = zone; }
-    Z = cache[key]; L = Z.limit; HD = Z.hand; ({ nodes, floors, GX, GZ, gx, gz } = Z.nav); from = new Int32Array(nodes.length); queue = new Int32Array(nodes.length);
+    if (!cache[key]) { const zone = MAP.make[key](); Z = zone; L = zone.limit; zone.squares = squares(zone); build(zone); cache[key] = zone; }
+    Z = cache[key]; L = Z.limit; HD = Z.hand; ({ nodes, floors, GX, GZ, gx, gz, start, next } = Z.nav); from = new Int32Array(nodes.length); queue = new Int32Array(nodes.length);
     for (const b of Z.breaks) { b.hp = b.max; if (b.kind === 'era') b.y1 = b.ruin; else [b.y0, b.y1] = b.home; for (const q of [b.cab, b.lid]) if (q) [q.y0, q.y1] = q.home ||= [q.y0, q.y1]; } return Z;
   }
   function build(zone) {
@@ -110,7 +126,8 @@
     nodes.forEach((_, s) => { if (seen[s] >= 0) return; let c = 0; q.length = 0; q.push(s); seen[s] = id; while (q.length) { c++; for (const o of nodes[q.pop()].to) if (seen[o] < 0) { seen[o] = id; q.push(o); } } if (c > topN) { topN = c; top = id; } id++; });
     nodes.forEach((n, i) => { n.ok = seen[i] === top; n.open = 0; });
     for (const n of nodes) if (n.ok) { let c = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const i = n.i + a, j = n.j + b; if (i >= 0 && j >= 0 && i < GX && j < GZ && floors[j * GX + i].some(o => nodes[o].ok && Math.abs(nodes[o].y - n.y) < .1)) c++; } n.open = c; }
-    zone.nav = { nodes, floors, GX, GZ, gx, gz };
+    const start = new Int32Array(nodes.length + 1), next = new Int32Array(nodes.reduce((a, q) => a + q.to.length, 0)); let at = 0; nodes.forEach((q, i) => { start[i] = at; for (const o of q.to) next[at++] = o; }); start[nodes.length] = at; // every step in one flat list, which is much quicker to walk through on a big map
+    zone.nav = { nodes, floors, GX, GZ, gx, gz, start, next };
   }
   function nodeNear(x, y, z) {
     const ci = Math.floor(x - gx), cj = Math.floor(z - gz); let best = -1, bs = 1e9;
@@ -123,18 +140,19 @@
   function path(x0, y0, z0, x1, y1, z1) {
     const s = nodeNear(x0, y0, z0), g = nodeNear(x1, y1, z1); if (s < 0 || g < 0) return [];
     from.fill(-1); from[s] = s; queue[0] = s; let head = 0, tail = 1;
-    while (head < tail && from[g] < 0) { const c = queue[head++]; for (const q of nodes[c].to) if (from[q] < 0) { from[q] = c; queue[tail++] = q; } }
+    while (head < tail && from[g] < 0) { const c = queue[head++]; for (let k = start[c], e = start[c + 1]; k < e; k++) { const q = next[k]; if (from[q] < 0) { from[q] = c; queue[tail++] = q; } } }
     if (from[g] < 0) return [];
     const out = []; for (let c = g; c !== s; c = from[c]) out.push([nodes[c].x, nodes[c].z, nodes[c].y]); return out.reverse();
   }
   // n spots spread out from each other, different every match
-  function scatter(n, pick, taken = [], k = 14) {
+  // far: on a big map, this many metres apart is far enough, so nobody starts in a corner where nothing happens
+  function scatter(n, pick, taken = [], k = 14, far = Z.big ? 45 : 1e9) {
     const pool = nodes.filter(pick), out = []; if (!pool.length) return out;
-    for (let i = 0; i < n; i++) { let best = null, bs = -1; for (let t = 0; t < k; t++) { const p = pool[Math.floor(Math.random() * pool.length)]; let d = 1e9; for (const o of taken) d = Math.min(d, Math.hypot(o.x - p.x, o.z - p.z) + Math.abs(o.y - p.y) * 2); if (d > bs) { bs = d; best = p; } } out.push({ x: best.x, y: best.y, z: best.z }); taken.push(best); }
+    for (let i = 0; i < n; i++) { let best = null, bs = -1; for (let t = 0; t < k; t++) { const p = pool[Math.floor(Math.random() * pool.length)]; let d = 1e9; for (const o of taken) d = Math.min(d, Math.hypot(o.x - p.x, o.z - p.z) + Math.abs(o.y - p.y) * 2); d = Math.min(d, far); if (d > bs) { bs = d; best = p; } } out.push({ x: best.x, y: best.y, z: best.z }); taken.push(best); }
     return out;
   }
 
-  const NAMES = ['Cog', 'Rivet', 'Piston', 'Sprocket', 'Gasket', 'Widget', 'Dynamo', 'Ratchet', 'Flange', 'Solder', 'Torque', 'Bolt'];
+  const NAMES = ['Cog', 'Rivet', 'Piston', 'Sprocket', 'Gasket', 'Widget', 'Dynamo', 'Ratchet', 'Flange', 'Solder', 'Torque', 'Bolt', 'Crank', 'Spanner', 'Camshaft', 'Grommet', 'Bearing', 'Pulley', 'Throttle', 'Gearbox', 'Toggle', 'Winch', 'Axle', 'Lever'];
   const rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = a => a[Math.floor(Math.random() * a.length)];
   const BOTGUNS = ['rifle', 'rifle', 'rifle', 'smg', 'smg', 'burst', 'burst', 'shotgun', 'sniper', 'crossbow', 'bouncer', 'delay', 'minigun', 'rocket', 'launcher'];
   const pace = (g, r) => r.human ? g.speed : g.bots || g.speed;
@@ -153,16 +171,17 @@
       this.input = { mx: 0, mz: 0, yaw: 0, pitch: 0, fire: false, ads: false, jump: false, sprint: false, crouch: false, reload: false, slot: -1, gear: false, act: false, aim: null };
       const mid = (L.x0 + L.x1) / 2, taken = [], roomy = n => n.ok && n.open > 14, spots = this.teams ? [] : scatter(count, roomy, taken, 30);
       this.robots = Array.from({ length: count }, (_, i) => {
-        const team = this.teams ? i % 2 : mode === 'stand' ? (i ? 1 : 0) : -1, p = this.teams ? scatter(1, n => roomy(n) && (team ? n.x > mid + 14 : n.x < mid - 14), taken)[0] : spots[i], who = players?.find(q => q.i === i), hum = players ? !!who : human && i === 0;
+        const team = this.teams ? i % 2 : mode === 'stand' ? (i ? 1 : 0) : -1, p = this.teams ? scatter(1, n => roomy(n) && (Z.sides ? n.x > Z.sides[team][0] && n.x < Z.sides[team][1] : team ? n.x > mid + 14 : n.x < mid - 14), taken)[0] : spots[i], who = players?.find(q => q.i === i), hum = players ? !!who : human && i === 0;
         if (who) ({ main, side, gear } = who.kit);
-        const r = { id: i, human: hum, away: !!who && !who.here, kit: who?.kit, team, name: who && !who.here ? who.name : hum ? 'You' : NAMES[(i + 11) % 12], x: p.x, y: p.y, z: p.z, kills: 0, echoKills: 0, afterKills: 0, deaths: 0, cores: 0, shotT: -9, hurtT: -9, ai: { greed: 1 + Math.floor(Math.random() * 3), brave: Math.random() } };
+        const r = { id: i, human: hum, away: !!who && !who.here, kit: who?.kit, team, name: who && !who.here ? who.name : hum ? 'You' : NAMES[i < 12 ? (i + 11) % 12 : i % NAMES.length], x: p.x, y: p.y, z: p.z, kills: 0, echoKills: 0, afterKills: 0, deaths: 0, cores: 0, shotT: -9, hurtT: -9, ai: { greed: 1 + Math.floor(Math.random() * 3), brave: Math.random() } };
         this.fresh(r, hum ? main : any(BOTGUNS), hum ? side : Math.random() < .3 ? 'revolver' : 'pistol', hum ? gear : any(GEARS)); if (mode === 'stand' && i) r.alive = false; return r;
       });
       this.me = players ? this.robots.find(r => r.human && !r.away) || null : human ? this.robots[0] : null; this.shoves = []; // away: a friend's robot, moved by their own computer (net.js)
       const put = (n, open = 0) => scatter(n, q => q.ok && q.open > open && !Z.ladders.some(l => Math.hypot(l.x - q.x, l.z - q.z) < 1.6), taken);
-      this.packs = put(5, 8).map(p => ({ ...p, wait: 0 })); this.cores = extract ? put(16) : [];
+      const lots = Z.big ? 2.5 : 1, some = n => Math.round(n * lots); this.room = some(26);
+      this.packs = put(some(5), 8).map(p => ({ ...p, wait: 0 })); this.cores = extract ? put(some(16)) : [];
       const guns = MAINS.slice().sort(() => Math.random() - .5), pows = POWERS.slice().sort(() => Math.random() - .5);
-      this.items = [...put(6).map(p => ({ ...p, gear: any(GEARS), n: 0, wait: 0 })), ...put(6).map((p, i) => ({ ...p, gun: guns[i], wait: 0 })), ...put(4).map((p, i) => ({ ...p, power: pows[i], wait: 0 })), ...put(4).map(p => ({ ...p, armor: 1, wait: 0 }))];
+      this.items = [...put(some(6)).map(p => ({ ...p, gear: any(GEARS), n: 0, wait: 0 })), ...put(some(6)).map((p, i) => ({ ...p, gun: guns[i % guns.length], wait: 0 })), ...put(some(4)).map((p, i) => ({ ...p, power: pows[i % pows.length], wait: 0 })), ...put(some(4)).map(p => ({ ...p, armor: 1, wait: 0 }))];
       this.gate = null; if (extract) this.pickGate();
     }
     fresh(r, main, side, gear) { // a robot straight out of the box
@@ -175,7 +194,7 @@
     foes(a, b) { return a !== b && (a.team < 0 || a.team !== b.team); }
     pickGate() {
       const g = scatter(1, n => n.ok && n.open >= 24, this.gate ? [this.gate] : [{ x: this.robots[0].x, y: 0, z: this.robots[0].z }], 6)[0];
-      this.gate = { ...g, open: false, shut: 0, name: g.y > 5 ? 'on the roof' : g.y > 2 ? 'upstairs' : 'at street level' }; this.events.push({ type: 'gate', gate: this.gate });
+      this.gate = { ...g, open: false, shut: 0, name: (g.y > 5 ? 'on the roof' : g.y > 2 ? 'upstairs' : 'at street level') + (Z.where ? `, ${Z.where(g.x, g.z)}` : '') }; this.events.push({ type: 'gate', gate: this.gate });
     }
     windowFor(n) { const m = this.T.memory; return m === 'all' ? Infinity : m === 'grow' ? (n === 0 ? 30 : n === 1 ? 60 : Infinity) : m; }
     slowAt(x, y, z) { for (const b of this.bubbles) if ((x - b.x) ** 2 + (y - b.y) ** 2 + (z - b.z) ** 2 < b.r * b.r) return true; return false; }
@@ -204,7 +223,7 @@
         const me = this.robots[0]; if (!me.alive) return end({ winner: null });
         if (this.alive > 1) return; if (this.wave && !this.resting) { this.resting = true; this.waveT = 6; me.hp = 100; me.armor = Math.min(100, me.armor + 50); this.events.push({ type: 'cleared', wave: this.wave }); }
         if ((this.waveT -= dt) <= 0) { this.wave++; this.resting = false; const n = Math.min(this.robots.length - 1, 2 + this.wave * 2), near = [{ x: me.x, y: me.y, z: me.z }]; this.T.botK = Math.min(.6, .24 + this.wave * .035);
-          for (let i = 1; i <= n; i++) { const r = this.robots[i]; Object.assign(r, scatter(1, q => q.ok && q.open > 10, near, 12)[0]); this.fresh(r, any(this.wave < 2 ? ['rifle', 'smg', 'pistol'] : BOTGUNS), 'pistol', any(GEARS)); r.armor = Math.min(100, this.wave * 12); r.ai.lost = { x: me.x, y: me.y, z: me.z }; near.push(r); } this.events.push({ type: 'wave', wave: this.wave, n }); }
+          for (let i = 1; i <= n; i++) { const r = this.robots[i]; Object.assign(r, scatter(1, q => q.ok && q.open > 10 && (!Z.big || Math.hypot(q.x - me.x, q.z - me.z) < 48), near, 12)[0]); this.fresh(r, any(this.wave < 2 ? ['rifle', 'smg', 'pistol'] : BOTGUNS), 'pistol', any(GEARS)); r.armor = Math.min(100, this.wave * 12); r.ai.lost = { x: me.x, y: me.y, z: me.z }; near.push(r); } this.events.push({ type: 'wave', wave: this.wave, n }); }
       } else if (this.alive <= 1) end({ winner: this.robots.find(r => r.alive) || null });
     }
     respawn(r) {
@@ -337,7 +356,7 @@
       this.events.push({ type: 'hit', who: r, by, echo: isEcho, s, head, amount }); if (!isEcho && !r.human && !r.ai.target) r.ai.look = Math.atan2(-(by.x - r.x), -(by.z - r.z)); if (!r.human && Math.random() < .3) r.ai.duck = rnd(.4, 1);
       if (r.hp > 0) return; r.hp = 0; r.alive = false; r.deaths++; r.deadT = this.T.respawn;
       for (let i = 0; i < r.cores; i++) { const a = i * 2.4, d = r.cores > 1 ? .9 : 0; this.cores.push({ x: r.x + Math.cos(a) * d, z: r.z + Math.sin(a) * d, y: r.y }); } r.lost = r.cores; r.cores = 0;
-      if (this.items.length < 26 && r.ground) this.items.push({ x: r.x, y: r.y, z: r.z, gun: r.main, wait: 0, ttl: 25 });
+      if (this.items.length < this.room && r.ground) this.items.push({ x: r.x, y: r.y, z: r.z, gun: r.main, wait: 0, ttl: 25 });
       if (by !== r) { by.kills++; if (isEcho) by.echoKills++; if (!by.alive) by.afterKills++; } else if (this.T.mode === 'ffa') r.kills = Math.max(0, r.kills - 1); if (this.teams) this.score[by === r ? 1 - r.team : by.team]++;
       const e = { type: 'die', who: r, by, first: this.robots[s.by], echo: isEcho, tool: !!owner, knife: how === 'knife', boom: how === 'boom', head, gun: s.gun, age, dead: !by.alive && by !== r, dir: [s.dx || 0, s.dz || 0] }; r.death = e; this.events.push(e);
     }
@@ -451,9 +470,9 @@
     sees(a, b) { for (const h of [.85, .5]) { const dx = b.x - a.x, dy = b.y + height(b) * h - a.y - eye(a), dz = b.z - a.z, l = Math.hypot(dx, dy, dz) || 1; if (ray(a.x, a.y + eye(a), a.z, dx / l, dy / l, dz / l, l) >= l - .3) return true; } return false; }
     goTo(r, x, z, y = 0) { r.ai.path = path(r.x, r.y, r.z, x, y, z); r.ai.k = 0; }
     dodge(r) { // before the old bullets come back, look for the nearby spot the fewest of them cross
-      let best = null;
+      let best = null; const back = this.back.filter(s => { const h = s.dx * s.dx + s.dz * s.dz, t = h < 1e-9 ? 0 : clamp(((r.x - s.x) * s.dx + (r.z - s.z) * s.dz) / h, 0, s.len); return (s.x + s.dx * t - r.x) ** 2 + (s.z + s.dz * t - r.z) ** 2 < 64; }); // only the ones that come anywhere near
       for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI * 2, d = i ? rnd(2, 7) : 0, x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!fits(x, r.y, z, .5) || Math.abs(floorAt(x, z, r.y) - r.y) > .1) continue;
-        let n = d * .1; for (const s of this.back) { const t = (x - s.x) * s.dx + (z - s.z) * s.dz; if (t > 0 && t < s.len && Math.hypot(s.x + s.dx * t - x, s.z + s.dz * t - z) < .8 && Math.abs(s.y + s.dy * t - r.y - 1) < 1.3) n++; } if (!best || n < best.n) best = { n, x, z }; }
+        let n = d * .1; for (const s of back) { const t = (x - s.x) * s.dx + (z - s.z) * s.dz; if (t > 0 && t < s.len && Math.hypot(s.x + s.dx * t - x, s.z + s.dz * t - z) < .8 && Math.abs(s.y + s.dy * t - r.y - 1) < 1.3) n++; } if (!best || n < best.n) best = { n, x, z }; }
       if (best) { this.goTo(r, best.x, best.z, r.y); r.ai.dodge = this.T.rewind + 3; if (best.n > 2) r.ai.duck = 3; }
     }
     think(r, dt) {

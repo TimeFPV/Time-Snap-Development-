@@ -33,7 +33,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 ## Code map (site/): plain scripts, no build step, loaded in this order
 | File | What it holds |
 |---|---|
-| map.js | The five zones: solids, breakable chunks, ladders, wall toughness (TOUGH) |
+| map.js | The five zones and the whole city that joins them: solids, breakable chunks, ladders, wall toughness (TOUGH) |
 | sim.js | All the rules: movement, weapons, bullets, snaps, gadgets, power-ups, modes, bots. No drawing, so it runs in Node |
 | net.js | Playing with friends: what travels between computers, the host's and a friend's end of a match, and the room with its code. peerjs.min.js beside it makes the connections and loads only when needed |
 | weapons.js | Weapon models, split into body, magazine and spinning part |
@@ -51,15 +51,18 @@ Leg shapes are in LEGS in art.js, a thigh, a shin and a boot each. Every boot's 
 Faces: PARTS in art.js says where each yellow shape sits. After changing site/faces.png, run python3 tools/faces.py and paste the table it prints over PARTS.
 
 Things you can see but that aren't plain boxes (awnings, peaked roofs, cloth shades, lamp posts, trunks) get their solid shape in fill() in map.js. Anything new that looks like you could stand on it needs one too.
+The whole city is city() in map.js. bring() moves each zone in as it is, so a change to a zone changes the city too: run check.js after it. Keep the order of solids in the five zones as it is unless VERSION in net.js changes, because online play names walls by their place in that list. `big` on a zone turns on what a large map needs: more pickups, robots that start nearer, a sun shadow that follows the camera, drawing in `tiles`. SOLO in game.js lists the places friends can't play in yet.
+ray() and trace() in sim.js walk over a grid of squares. Every solid has to be in the zone before done() runs, or bullets miss it.
+
 TIPS in sim.js says where each barrel ends. It has to match the model in weapons.js, because every bullet starts there.
 
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
-    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome
+    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome. Add a zone's name to check only that one
     node checknet.js                       # online matches over a pretend bad connection: everybody must see the same match
     pip install playwright opencv-python && playwright install chromium
     python3 shot.py title menu             # pictures, saved as s_*.png
     python3 shot.py js                     # ladders, demolition, pickups, every gun
-    python3 shot.py soak                   # plays all five modes in all five zones
+    python3 shot.py soak                   # plays all five modes in every zone and the city
     python3 shot.py line close fp scenes phone zone:neon
 Run them from this folder. window.snapTest in the page exposes the game for tests. Look at the pictures after any visual change.
