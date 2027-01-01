@@ -1,0 +1,2 @@
+(P)=>{const T=snapTest,S=T.sim,p=eval(P);S.robots.forEach((r,i)=>{Object.assign(r,{x:4.6+i*1.45,y:0,z:21.2,yaw:Math.PI-.5,pitch:0,vx:0,vz:0,cr:0,slideT:0,run:false,ground:true,reloadT:0,ads:false,alive:i>0&&i<6},p[i-1]||{})});
+T.me.alive=false;S.packs.forEach(q=>q.wait=9);S.items=[];S.cores=[];const c=T.cam,lp=c.position.lerp,la=c.lookAt;c.position.lerp=function(){this.set(9,1.35,25.9);return this};c.lookAt=function(){return la.call(this,9,.95,21)};for(let i=0;i<16;i++)T.render(.05,3+i*.05);c.position.lerp=lp;c.lookAt=la}

@@ -1,0 +1,47 @@
+# Time Snap
+
+A time-travel robot shooter. Old bullets fly back to the guns that fired them and fire again while the match keeps going.
+This folder continues a project that started in a Claude chat. **Read HANDOFF.md before your first change**: it has the history, the current state and what comes next.
+
+## Working with the owner
+- Solo creator with very little coding background. Use plain language, no jargon, short replies with bold leads.
+- Give finished work, not fragments. Say honestly what was and wasn't tested.
+- Before saying something can't be done, test it or look for an existing solution. A failed command is a mistake to fix, not a limit.
+- When he asks a question, answer it before starting more work.
+
+## Rules that are locked. Don't change them without asking
+- Only the bullets time travel. No body swapping, no rewinding players, no round restarts.
+- Nothing freezes during a snap. Hanging bullets are allowed only inside a specific gadget.
+- Every robot uses the same tall base body (art/robot): cream armor, black screen face, amber eyes, clock on the chest, one antenna on the robot's own left, five-digit hands. Color, pattern, eyes, antenna tip and expression can be customized.
+- Expressions are animated.
+- In team battle the whole robot is the team color. Any color, picked by each team's host, or random.
+- Bright sky blue belongs to old bullets and their ghosts. During a snap the world turns black-and-white manga and only that blue stays.
+- You hold one time gear at a time. E or F picks things up; nothing is taken by walking over it, except health packs and time cores.
+- Not every mode has the big time snap. In some, the past only comes back through a gadget.
+- Original designs only: no copied characters, logos or real gun brands.
+- Look: cyberpunk, Fortnite-like and GTA-like, with a little manga.
+
+## Run it
+    cd site && python3 -m http.server 8000      # then open http://localhost:8000
+Opening index.html straight from the disk won't work: the browser blocks the face picture. three.js loads from a CDN, so it needs internet.
+
+## Code map (site/): plain scripts, no build step, loaded in this order
+| File | What it holds |
+|---|---|
+| map.js | The five zones: solids, breakable chunks, ladders, wall toughness (TOUGH) |
+| sim.js | All the rules: movement, weapons, bullets, snaps, gadgets, power-ups, modes, bots. No drawing, so it runs in Node |
+| weapons.js | Weapon models, split into body, magazine and spinning part |
+| art.js | Robot body, arms, animated faces, robot paint, city drawing, sky, ink and manga page shader |
+| fx.js | Debris physics: rubble, shell casings, magazines, robot parts, smoke, bullet holes |
+| game.js | Camera, sound, controls, title screen, menus, HUD |
+
+sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
+
+## Test it
+    node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
+    pip install playwright opencv-python && playwright install chromium
+    python3 shot.py title menu             # pictures, saved as s_*.png
+    python3 shot.py js                     # ladders, demolition, pickups, every gun
+    python3 shot.py soak                   # plays all five modes in all five zones
+    python3 shot.py line close fp scenes phone zone:neon
+Run them from this folder. window.snapTest in the page exposes the game for tests. Look at the pictures after any visual change.

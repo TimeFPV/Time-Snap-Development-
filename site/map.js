@@ -1,0 +1,202 @@
+// The five zones. Each one is its own arena: every solid thing in it, plus what to paint on the ground.
+// West is -x (the sea and the sunset), north is -z. Metres.
+(function (root) {
+  const K = { stone: 0xc79a93, mauve: 0xa9727f, plum: 0x7a4668, pink: 0xd9548a, hot: 0xc23a82, teal: 0x5f958c, cream: 0xe3bd9f, rust: 0xb4523f, orange: 0xe0703a, metal: 0x4b3645, dark: 0x35242f, crate: 0x8a5a4c, olive: 0x7d7a45, grey: 0x9b8088, sand: 0xd9a07e, white: 0xe9d6c6, wine: 0x8f2f56 };
+  const RUBBLE = .45, WHOLE = 2.9;
+  // how much each kind of thing can take before a piece of it breaks away
+  const TOUGH = { wall: 120, front: 90, diner: 90, tin: 105, sill: 60, rail: 65, parapet: 150, barrier: 150, crate: 55, stall: 45, counter: 55, shelf: 40, planter: 140, hutwall: 130, ac: 60, hut: 120 };
+
+  class Zone {
+    constructor(key, name, limit) { Object.assign(this, { key, name, limit, solids: [], era: [], palms: [], lamps: [], cables: [], sails: [], rects: [], lines: [], cross: [], arrows: [], smears: [], sea: limit.x0 - .7, hand: null, ladders: [] }); }
+    // a solid box: x0,x1, z0,z1, y0,y1, colour, kind (kind only changes how it is drawn)
+    box(x0, x1, z0, z1, y0, y1, c, kind = '', more) { const b = { x0, x1, z0, z1, y0, y1, c: K[c], kind, ...more }; this.solids.push(b); return b; }
+    at(x, z, w, d, h, c, kind, y = 0) { return this.box(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y, y + h, c, kind); }
+    stairs(dir, x0, x1, z0, z1, n, c, y = 0) { // climbs towards dir, 0.3 m a step, half a metre deep
+      for (let i = 0; i < n; i++) { const t = .5 * i, h = y + .3 * (i + 1); this.box(dir === 'e' ? x0 + t : x0, dir === 'w' ? x1 - t : x1, dir === 's' ? z0 + t : z0, dir === 'n' ? z1 - t : z1, y ? Math.max(y, h - .6) : 0, h, c, 'step'); } }
+    ramp(dir, x0, x1, z0, z1, y, rise, c) { // a slope, made of thin slices to walk on
+      const len = dir === 'e' || dir === 'w' ? x1 - x0 : z1 - z0, n = Math.round(rise / .15);
+      for (let i = 0; i < n; i++) { const a = len * i / n, b = len * (i + 1) / n, h = y + rise * (i + 1) / n, X = dir === 'e' ? [x0 + a, x0 + b] : dir === 'w' ? [x1 - b, x1 - a] : [x0, x1], Z = dir === 's' ? [z0 + a, z0 + b] : dir === 'n' ? [z1 - b, z1 - a] : [z0, z1]; this.box(...X, ...Z, Math.max(0, h - .5), h, c, 'slice'); }
+      (this.ramps ||= []).push({ dir, x0, x1, z0, z1, y, rise, c: K[c] }); }
+    slab(x0, x1, z0, z1, y0, y1, c, kind, holes = []) { // a floor with rectangles cut out of it
+      const cut = (a, b, i) => [...new Set([a, b, ...holes.flatMap(h => [h[i], h[i + 1]]).filter(v => v > a && v < b)])].sort((p, q) => p - q), X = cut(x0, x1, 0), Z = cut(z0, z1, 2);
+      for (let j = 0; j + 1 < Z.length; j++) { let from = null; for (let i = 0; i < X.length; i++) { const cx = (X[i] + X[i + 1]) / 2, cz = (Z[j] + Z[j + 1]) / 2, solid = i + 1 < X.length && !holes.some(h => cx > h[0] && cx < h[1] && cz > h[2] && cz < h[3]);
+        if (solid && from === null) from = X[i]; if (!solid && from !== null) { this.box(from, X[i], Z[j], Z[j + 1], y0, y1, c, kind); from = null; } } } }
+    wall(axis, at, a, b, y0, y1, c, gaps = [], kind = 'wall', t = .4) { // a wall with door gaps. axis 'x' runs along x
+      let s = a; for (const [g0, g1, sill] of [...gaps, [b, b]]) { if (g0 > s) axis === 'x' ? this.box(s, g0, at, at + t, y0, y1, c, kind) : this.box(at, at + t, s, g0, y0, y1, c, kind); if (sill) axis === 'x' ? this.box(g0, g1, at, at + t, y0, y0 + sill, c, 'sill') : this.box(at, at + t, g0, g1, y0, y0 + sill, c, 'sill'); s = g1; } }
+    rail(x0, x1, z0, z1, y, h = .9) { this.box(x0, x1, z0, z1, y, y + h, 'cream', 'rail'); }
+    car(x, z, turn, c, y = 0) { const [w, d] = turn ? [1.9, 4.3] : [4.3, 1.9], g = { car: this.solids.length }; this.box(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y, y + .95, c, 'car', { turn }); const [a, b] = turn ? [1.6, 2.3] : [2.3, 1.6]; this.box(x - a / 2, x + a / 2, z - b / 2, z + b / 2, y + .95, y + 1.5, c, 'cab', { turn }); }
+    ruin(x0, x1, z0, z1, y = 0) { const b = this.box(x0, x1, z0, z1, y, y + RUBBLE, 'sand', 'era', { ruin: y + RUBBLE, whole: y + WHOLE }); this.era.push(b); }
+    edge(side, list, depth = 7) { // a run of buildings along one side: [from, to, height, colour, kind]
+      const L = this.limit; for (const [a, b, h, c, kind = 'shop'] of list) { if (side === 'n') this.box(a, b, L.z0 - .6 - depth, L.z0 - .6, 0, h, c, kind); if (side === 's') this.box(a, b, L.z1 + .6, L.z1 + .6 + depth, 0, h, c, kind); if (side === 'e') this.box(L.x1 + .6, L.x1 + .6 + depth, a, b, 0, h, c, kind); } }
+    ladder(x, z, dir, y0, y1) { this.ladders.push({ x, z, dir, y0, y1, nx: dir === 'e' ? 1 : dir === 'w' ? -1 : 0, nz: dir === 's' ? 1 : dir === 'n' ? -1 : 0 }); } // on a wall that faces dir
+    split() { // cut everything breakable into pieces about 1.2 m across
+      this.blocks = this.solids; this.solids = [];
+      for (const s of this.blocks) {
+        const hp = TOUGH[s.kind]; if (s.kind === 'car' || s.kind === 'pump') { s.hp = s.max = s.kind === 'car' ? 230 : 120; s.bomb = true; } if (s.kind === 'cab') this.solids[this.solids.length - 1].cab = s; if (s.kind === 'era') s.hp = s.max = 170;
+        if (!hp) { this.solids.push(s); continue; }
+        const cuts = (a, b, size) => { const n = Math.max(1, Math.round((b - a) / size)); return Array.from({ length: n + 1 }, (_, i) => i === n ? b : a + (b - a) * i / n); }, X = cuts(s.x0, s.x1, 1.2), Z = cuts(s.z0, s.z1, 1.2), Y = s.y1 - s.y0 > 1.7 ? cuts(s.y0, s.y1, 1.25) : [s.y0, s.y1]; s.chunks = [];
+        for (let i = 0; i + 1 < X.length; i++) for (let j = 0; j + 1 < Y.length; j++) for (let k = 0; k + 1 < Z.length; k++) { const c = { x0: X[i], x1: X[i + 1], y0: Y[j], y1: Y[j + 1], z0: Z[k], z1: Z[k + 1], c: s.c, kind: s.kind, piece: true, hp, max: hp, edge: [i === 0, i + 2 === X.length, j === 0, j + 2 === Y.length, k === 0, k + 2 === Z.length] }; s.chunks.push(c); this.solids.push(c); }
+      }
+      this.breaks = this.solids.filter(b => b.max); this.breaks.forEach((b, i) => { b.id = i; b.home = [b.y0, b.y1]; });
+    }
+    done() { this.split(); // then a quick look-up of the boxes near a spot
+      const X0 = this.limit.x0 - 10, Z0 = this.limit.z0 - 10, NX = Math.ceil((this.limit.x1 - X0 + 10) / 2), NZ = Math.ceil((this.limit.z1 - Z0 + 10) / 2), bin = Array.from({ length: NX * NZ }, () => []);
+      for (const b of this.solids) for (let i = Math.max(0, Math.floor((b.x0 - 1 - X0) / 2)); i <= Math.min(NX - 1, (b.x1 + 1 - X0) / 2); i++) for (let j = Math.max(0, Math.floor((b.z0 - 1 - Z0) / 2)); j <= Math.min(NZ - 1, (b.z1 + 1 - Z0) / 2); j++) bin[j * NX + i].push(b);
+      const NONE = []; this.near = (x, z) => bin[Math.floor((z - Z0) / 2) * NX + Math.floor((x - X0) / 2)] || NONE; return this; }
+  }
+  const barriers = (z, list) => list.forEach(([x, y, w, d, lift = 0]) => z.at(x, y, w, d, 1.1, 'stone', 'barrier', lift)), crates = (z, list) => list.forEach(([x, y, s, h, lift = 0]) => z.at(x, y, s, s, h, 'crate', 'crate', lift)), stalls = (z, list) => list.forEach(([x, y, w, d]) => z.at(x, y, w, d, 1.1, 'teal', 'stall'));
+
+  // ------------------------------------------------------------------ Neon Row
+  function neon() {
+    const z = new Zone('neon', 'Neon Row', { x0: -57.3, x1: 1.4, z0: -23.4 + 4, z1: 18.4 });
+    z.edge('n', [[-58, -50, 9, 'mauve'], [-50, -42, 13, 'plum'], [-42, -33, 8, 'hot'], [-33, -26, 12, 'mauve'], [-26, -17, 7, 'plum'], [-17, -8, 11, 'hot'], [-8, 2, 8, 'mauve']]);
+    z.edge('s', [[-58, -49, 8, 'plum'], [-49, -40, 11, 'hot'], [-40, -31, 7, 'mauve'], [-31, -20, 10, 'plum'], [-20, -10, 8, 'hot'], [-10, 2, 12, 'mauve']]);
+    z.edge('e', [[-27, -14, 10, 'plum'], [-14, -3, 7, 'hot'], [-3, 8, 12, 'mauve'], [8, 26, 9, 'plum']]);
+    z.box(-58.4, -57.8, -20, 19, 0, 1, 'stone');
+    // the raised terrace, its two staircases, and the bridge over the main street
+    z.box(-37, -26, -15, -4, 0, 3, 'mauve', 'shop'); z.stairs('w', -26, -21.5, -12, -9, 9, 'cream'); z.stairs('e', -37, -32.5, -17, -15, 9, 'cream'); z.box(-32.5, -30, -17, -15, 0, 3, 'mauve');
+    z.box(-33, -30, -4, 4, 2.7, 3, 'stone', 'bridge'); z.rail(-33, -32.75, -4, 4, 3); z.rail(-30.25, -30, -4, 4, 3); z.rail(-37, -33, -4.3, -4, 3); z.rail(-30, -26, -4.3, -4, 3); z.rail(-26.3, -26, -15, -12, 3); z.rail(-26.3, -26, -9, -4.3, 3);
+    z.box(-36.8, -33.6, -14.6, -12, 3, 5.8, 'plum', 'hut'); z.box(-35, -31, -9.6, -8.4, 3, 4.1, 'stone', 'planter');
+    // the noodle hall with a walk-on roof
+    z.box(-37, -26, 4, 14, 2.7, 3, 'stone', 'roof'); z.wall('x', 4, -37, -26, 0, 2.7, 'pink', [[-34.5, -31.5], [-29, -27.2, 1.1]]); z.wall('z', -26.4, 4.4, 14, 0, 2.7, 'pink', [[6.5, 10]]); z.wall('x', 13.6, -37, -26.4, 0, 2.7, 'pink', [[-33, -30]]); z.wall('z', -37, 4.4, 13.6, 0, 2.7, 'pink', [[5, 7]]);
+    z.box(-33.5, -29, 8.6, 9.5, 0, 1.1, 'crate', 'counter'); z.at(-34.8, 10.8, .8, .8, 2.7, 'stone'); z.stairs('n', -39, -37, 9.5, 14, 9, 'cream'); z.box(-39, -37, 7.5, 9.5, 0, 3, 'mauve');
+    z.rail(-37, -33, 4, 4.3, 3); z.rail(-30, -26, 4, 4.3, 3); z.rail(-26.3, -26, 4.3, 14, 3); z.rail(-37, -26.3, 13.7, 14, 3); z.at(-33.9, 11.5, 1.4, 2, 1.2, 'grey', 'ac', 3); z.at(-28.6, 7.5, 1.6, 1.8, 1.3, 'grey', 'ac', 3);
+    // the tower with a tunnel through it, and the arcade
+    z.box(-52, -48, -15, -4, 0, 7.2, 'plum', 'shop', { walk: 1 }); z.box(-45, -41, -15, -4, 0, 7.2, 'plum', 'shop', { walk: 1 }); z.box(-48, -45, -15, -4, 3.2, 7.2, 'plum', 'over', { walk: 1 });
+    z.ladder(-52, -9.5, 'w', 0, 7.2); z.rail(-52, -51.75, -15, -10.2, 7.2); z.rail(-52, -51.75, -8.8, -4, 7.2); z.rail(-51.75, -41, -4.25, -4, 7.2); z.rail(-51.75, -41, -15, -14.75, 7.2); z.rail(-41.25, -41, -14.75, -4.25, 7.2); z.at(-47, -11, 2, 1.7, 1.3, 'grey', 'ac', 7.2); z.at(-43.6, -7, 1.7, 2, 1.3, 'grey', 'ac', 7.2);
+    z.ladder(-28, 14, 's', 0, 3.9); z.ladder(-6, -11.6, 'e', 0, 3.9);
+    z.box(-52, -41, 4, 14, 3.2, 9, 'hot', 'over'); z.wall('x', 4, -52, -41, 0, 3.2, 'teal', [[-49.5, -46.5], [-44, -42, 1.1]]); z.wall('z', -52, 4.4, 14, 0, 3.2, 'teal', [[9.5, 11.5]]); z.wall('z', -41.4, 4.4, 14, 0, 3.2, 'teal', [[8.5, 10.7]]); z.wall('x', 13.6, -51.6, -41.4, 0, 3.2, 'teal', [[-47.2, -44.8]]);
+    z.box(-50, -47.4, 8, 8.9, 0, 1.2, 'crate', 'counter'); z.box(-45, -44.1, 7, 10.6, 0, 1.2, 'crate', 'counter');
+    // east side: the covered night market, two floors, open on all sides
+    for (const x of [-19.6, -13, -6.4]) for (const y of [-14.6, -9.5, -4.4]) z.at(x, y, .8, .8, 2.7, 'stone');
+    z.slab(-20, -6, -15, -4, 2.7, 3, 'stone', 'roof', [[-13, -8.5, -13, -11]]); z.stairs('e', -13, -8.5, -13, -11, 9, 'cream'); z.rail(-13, -8.5, -11, -10.75, 3); z.rail(-20, -6, -4.25, -4, 3); z.rail(-20, -19.75, -15, -4.25, 3); z.rail(-20, -6, -15, -14.75, 3); z.rail(-6.25, -6, -14.75, -8, 3);
+    z.at(-16.5, -7.4, 1.6, 1.6, 1.3, 'grey', 'ac', 3); z.box(-19, -16.4, -12.6, -11.6, 3, 4.1, 'stone', 'planter'); stalls(z, [[-16.4, -6.6, 2.6, 1.2], [-10, -7, 2.6, 1.2], [-17, -12.4, 1.2, 2.4]]);
+    // the bathhouse: three rooms and a courtyard
+    z.box(-20, -13, 4, 14, 3.2, 8, 'mauve', 'over'); z.wall('x', 4, -20, -6, 0, 3.2, 'cream', [[-18, -16], [-11, -8]]); z.wall('z', -20, 4.4, 14, 0, 3.2, 'cream', [[7, 9, 1.1], [11, 12.8]]); z.wall('x', 13.6, -19.6, -6, 0, 3.2, 'cream', [[-15.6, -13.6], [-9.6, -7.6]]); z.wall('z', -13.2, 4.4, 13.6, 0, 3.2, 'cream', [[6, 8], [10.8, 12.4]]); z.wall('z', -6.4, 4.4, 13.6, 0, 3.2, 'cream', [[8, 10]]); z.wall('x', 9, -19.6, -13.2, 0, 3.2, 'cream', [[-17, -15.2]], 'wall', .3);
+    z.at(-9.8, 9, 2.4, 2.4, 1.1, 'stone', 'planter');
+    z.box(-40, -38.4, -1.6, 1, 0, 2.7, 'hot', 'totem'); z.box(-14, -12.6, -1.2, 1.6, 0, 2.7, 'hot', 'totem');
+    barriers(z, [[-27, -2.8, 3, .8], [-34.6, 2.5, 3, .8], [-47.5, 2.4, 3, .8], [-45, -2.2, 3, .8], [-54.6, -5, .8, 3], [-54.6, 6, .8, 3], [-41, 17, .8, 2], [-19, -2.6, 3, .8], [-9, 2.6, 3, .8], [-2.6, -5, .8, 3], [-2.4, 6.4, .8, 3], [-10, 16.8, .8, 2.2], [-12, -17.4, .8, 2.4]]);
+    stalls(z, [[-23.6, 2.6, 2, 1.2], [-49, -18.4, 2.6, 1.2], [-41.5, -18.4, 2.6, 1.2], [-27, -18.4, 2.4, 1.2], [-33, 17.3, 2.4, 1.2], [-48, 17.3, 2.4, 1.2], [-23, 12.6, 1.2, 2.2], [-18, 17.3, 2.4, 1.2], [-1, 0, 1.2, 2.4], [-2, -13, 1.2, 2.4]]);
+    crates(z, [[-40.2, -5.2, 1.3, 1.2], [-44.8, -16, 1.3, 1.2], [-54, 12, 1.4, 1.2], [-24.4, 15.6, 1.4, 1.2], [-52.8, -14, 1.3, 2.3], [-38, 3.6, 1.1, 1.1], [-22.6, -4.4, 1.3, 1.2], [-1.6, 13, 1.4, 1.2], [-4.6, 15.6, 1.3, 2.2]]);
+    z.ruin(-55.6, -53, -10.6, -10); z.ruin(-29.5, -26.4, 1.4, 2); z.ruin(-24, -23.4, -2, 1); z.ruin(-43.6, -43, -1.4, 1.4); z.ruin(-20, -17, .8, 1.4); z.ruin(-7, -6.4, -2.2, .8); z.ruin(-40, -39.4, 12, 15); z.ruin(-4.6, -1.4, -9, -8.4);
+    for (const r of [[-38, -25, -16, -3], [-53, -40, -16, -3], [-38, -25, 3, 15], [-53, -40, 3, 15], [-21, -5, -16, -3], [-21, -5, 3, 15]]) z.rects.push([...r, 'walk']); z.rects.push([-58, 2, -20, -18.6, 'walk'], [-58, 2, 17.4, 19, 'walk'], [-58, -55.8, -20, 19, 'walk']);
+    for (let x = -55; x < 0; x += 3.4) if (Math.abs(x + 39) > 2 && Math.abs(x + 13) > 2) z.rects.push([x, x + 1.7, -.09, .09, 'paint']);
+    z.cross.push([-22.6, -3.2, 0], [-52.6, -3.2, 0], [-25.4, -18, 1], [-4.8, -3.2, 0]); z.arrows.push([-29, 1.7, Math.PI], [-49.5, -1.7, 0], [-34, 16, 0], [-17, 1.6, Math.PI]);
+    for (let i = 0; i < 26; i++) z.smears.push([-56 + i * 2.2, [0, -17, 16][i % 3] + (i * 7 % 5 - 2) * .6]);
+    z.palms = [[-56.6, -14, 0, 6.5], [-56.6, 9.5, 0, 7], [-56.6, 14, 0, 6], [-56.8, -2.6, 0, 7.4], [-34, -8.9, 3.9, 4.6], [-9.8, 9, 1.1, 6]]; z.lamps = [[-55.6, -8], [-55.6, 2.6], [-25.4, -3.6], [-40.7, 3.4], [-21, -3.4], [-5, 3.4], [-4, -16]];
+    z.cables = [[[-44, 8, -4], [-43, 7.4, 4], 1.4], [[-49, 9, -4], [-50, 8, 4], 1.7], [[-28, 9, -20], [-29, 5.6, -13.6], 1], [[-46, 8, -20], [-46, 9, -15], .8], [[-36, 6.6, 19], [-34, 4.2, 12], 1], [[-48, 8, 14], [-47, 9, 19], .8], [[-15, 7, 4], [-12, 3.6, -4], 1], [[-16, 7, 14], [-15, 7, 19], .7]]; z.sails = [[-39, 3.7, -9.5, 4.4, 3, 0], [-23.4, 3.5, 15.6, 3, 3.4, 1], [-46.5, 4.4, -17, 5, 3.4, 1], [-28.5, 5.3, 11.5, 3.6, 3, 0], [-9.6, 5.4, 9, 6, 6, 1]];
+    z.menu = { cam: [-22.9, 1.35, -.3], look: [-30, 1.25, -.2], hero: [-26.6, 0, -1.9, -1.92], small: { cam: [-22.3, 1.35, -.1], look: [-30, -.6, -.5], hero: [-26.6, 0, -.3, -1.92] } };
+    return z.done();
+  }
+
+  // ------------------------------------------------------------------ The Garage: three decks
+  function garage() {
+    const z = new Zone('garage', 'The Garage', { x0: -33.4, x1: 33.4, z0: -24.4, z1: 24.4 });
+    z.edge('n', [[-34, -22, 12, 'plum'], [-22, -12, 9, 'mauve'], [-12, 0, 15, 'hot'], [0, 12, 10, 'grey'], [12, 24, 13, 'plum'], [24, 34, 8, 'mauve']]); z.edge('s', [[-34, -20, 8, 'mauve'], [-20, -8, 12, 'plum'], [-8, 6, 9, 'hot'], [6, 18, 14, 'mauve'], [18, 34, 10, 'plum']]); z.edge('e', [[-32, -14, 11, 'grey'], [-14, 2, 9, 'hot'], [2, 16, 13, 'plum'], [16, 32, 8, 'mauve']]);
+    z.box(-34.5, -33.9, -25, 25, 0, 1, 'stone');
+    const A = [-8, 3, -4, 0], hole = [10, 20, -8, 2], nw = [-29, -26, -19, -13], se = [26, 29, 13, 19];
+    z.slab(-30, 30, -20, 20, 3, 3.3, 'stone', 'deck', [A, hole, nw, se]);
+    z.ramp('e', A[0], A[1], A[2], A[3], 0, 3.3, 'grey'); z.ramp('w', -3, 8, 3, 7, 3.3, 3.3, 'grey');
+    z.stairs('n', -29, -26, -18.5, -13, 11, 'cream'); z.stairs('s', 26, 29, 13, 18.5, 11, 'cream');
+    const nw2 = [-24, -21, -19, -13], sw2 = [-18, -12, 16, 19]; z.slab(-30, -3, -20, 20, 6.3, 6.6, 'stone', 'deck', [nw2, sw2]); z.stairs('n', -24, -21, -18.5, -13, 11, 'cream', 3.3); z.stairs('w', -17.5, -12, 16, 19, 11, 'cream', 3.3);
+    // low walls round every edge and every drop
+    for (const [y, x0, x1] of [[3.3, -30, 30], [6.6, -30, -3]]) { z.box(x0, x1, -20.3, -20, y - .3, y + 1, 'stone', 'parapet'); z.box(x0, x1, 20, 20.3, y - .3, y + 1, 'stone', 'parapet'); z.box(x0 - .3, x0, -20.3, 20.3, y - .3, y + 1, 'stone', 'parapet'); }
+    z.box(30, 30.3, -20.3, 20.3, 3, 4.3, 'stone', 'parapet'); z.box(-3, -2.7, -20, 3, 6.3, 7.6, 'stone', 'parapet'); z.box(-3, -2.7, 7, 20, 6.3, 7.6, 'stone', 'parapet');
+    z.rail(-8, 3, -4.3, -4, 3.3, 1); z.rail(-8, 3, 0, .3, 3.3, 1); z.rail(-8.3, -8, -4.3, .3, 3.3, 1); z.rail(10, 20, -8.3, -8, 3.3, 1); z.rail(10, 14, 2, 2.3, 3.3, 1); z.rail(17, 20, 2, 2.3, 3.3, 1); z.rail(9.7, 10, -8.3, 2.3, 3.3, 1); z.rail(20, 20.3, -8.3, 2.3, 3.3, 1);
+    z.rail(-26, -25.7, -19, -13, 3.3, 1); z.rail(-29, -26, -13, -12.7, 3.3, 1); z.rail(25.7, 26, 13, 19, 3.3, 1); z.rail(26, 29, 12.7, 13, 3.3, 1); z.rail(-21, -20.7, -19, -13, 6.6, 1); z.rail(-24, -21, -13, -12.7, 6.6, 1); z.rail(-18, -12, 15.7, 16, 6.6, 1); z.rail(-12, -11.7, 16, 19, 6.6, 1);
+    const holes = [A, hole, nw, se, [-4, 9, 2, 8]]; for (const x of [-24.6, -15, -9.6, 5.4, 15, 24.6]) for (const y of [-16, -9.4, 9.4, 16]) { const free = !holes.some(h => x > h[0] - .8 && x < h[1] + .8 && y > h[2] - .8 && y < h[3] + .8); if (free) { z.at(x, y, 1, 1, 3, 'stone', 'pillar'); if (x < -4 && !(x < -20 && y < -12) && !(x < -11 && y > 15)) z.at(x, y, 1, 1, 3, 'stone', 'pillar', 3.3); } }
+    [[-20, -12.8, 0, 'white'], [-13, -13, 1, 'wine'], [9.5, -13, 1, 'teal'], [20, -13, 0, 'rust'], [-20, 6, 0, 'olive'], [-20, 12.6, 0, 'white'], [9.6, 13, 1, 'pink'], [19.6, 12.6, 0, 'cream'], [15, -3, 1, 'rust']].forEach(c => z.car(...c));
+    [[-19, -9, 0, 'cream', 3.3], [-20, 2, 0, 'rust', 3.3], [-20, 9.4, 0, 'teal', 3.3], [8, -14, 1, 'white', 3.3], [20.6, -14, 0, 'pink', 3.3], [19, 8, 0, 'olive', 3.3], [11, 14, 1, 'wine', 3.3], [-20, -4, 0, 'white', 6.6], [-10, -13, 1, 'orange', 6.6], [-13, 8, 0, 'teal', 6.6]].forEach(c => z.car(...c));
+    barriers(z, [[-12, -8.6, 3, .8], [-12, 3, .8, 3], [23.4, 4, .8, 3], [6, -8, 3, .8], [2, 13, 3, .8], [2, -14, .8, 3], [-31.4, 0, .8, 3], [31.8, -6, .8, 3], [0, -22.4, 3, .8], [-8, 22.4, 3, .8], [16, 22.4, 3, .8], [24, -6, .8, 3, 3.3], [-12, -6.4, 3, .8, 3.3], [2, 11.4, 3, .8, 3.3], [3, -10, 3, .8, 3.3], [-25, 0, .8, 3, 6.6], [-9, 0, .8, 3, 6.6]]);
+    crates(z, [[-28, 17.6, 1.4, 1.2], [28, -17.6, 1.4, 1.2], [27.6, -15.8, 1.2, 2.2], [31.6, 21.6, 1.4, 1.2], [-31.6, -21.8, 1.4, 1.2], [27.8, -17.6, 1.4, 1.2, 3.3], [-28, 17.8, 1.4, 1.2, 6.6]]); z.box(-28, -24, 9.4, 12.4, 0, 3, 'teal', 'hutwall'); z.box(-28, -24.6, 8.6, 11.6, 6.6, 9.2, 'mauve', 'hut');
+    z.ruin(-3, 0, 6, 6.6); z.ruin(22, 22.6, -11, -8); z.ruin(-16, -15.4, -3, 0); z.ruin(5, 5.6, 11, 14); z.ruin(-27, -24, -7, -6.4, 3.3); z.ruin(24, 27, 6, 6.6, 3.3); z.ruin(-18, -15, 0, .6, 6.6);
+    z.ladder(30.3, -4, 'e', 0, 4.3); z.ladder(-2.7, -14, 'e', 3.3, 7.6); z.ladder(8, 20.3, 's', 0, 4.3);
+    z.base = 'deck'; z.rects.push([-34, 34, -25, -21, 'road'], [-34, 34, 21, 25, 'road'], [-34, -31, -25, 25, 'road'], [31, 34, -25, 25, 'road']); for (const s of [-20, 20]) for (const y of [-15, -11, 4, 8, 10.6, 14.6]) z.lines.push([[[s - 2.6, y], [s + 2.6, y]], .1, 'paint']);
+    z.arrows.push([-12, -2, 0], [6, 10, Math.PI / 2], [-10, 22.8, Math.PI], [12, -22.8, 0]); for (let i = 0; i < 18; i++) z.smears.push([-32 + i * 3.8, i % 2 ? 22.6 : -22.6]); for (let i = 0; i < 8; i++) z.smears.push([-28 + i * 7, i % 2 ? 8 : -9]);
+    z.palms = [[-32.4, -12, 0, 8], [-32.4, 13, 0, 7.4]]; z.lamps = [[-32, -5], [-32, 7], [32.4, 2], [-16, -21.6], [16, 21.6], [-29, 0, 6.6], [-4.4, -18, 6.6]]; z.cables = [[[-10, 9, -25], [-6, 8, -20], .7], [[20, 8, 25], [18, 4.3, 20], .8]];
+    z.menu = { cam: [-12.2, 7.9, -.6], look: [-30, 7.9, -1], hero: [-15.8, 6.6, -2.4, -1.92], small: { cam: [-11.8, 7.9, -.4], look: [-19, 6, -.8], hero: [-16.2, 6.6, -.6, -1.92] } };
+    return z.done();
+  }
+
+  // ------------------------------------------------------------------ Sunset Strip Mall
+  function mall() {
+    const z = new Zone('mall', 'Sunset Strip Mall', { x0: -33.4, x1: 33.4, z0: -26.4, z1: 26.4 });
+    z.edge('n', [[-34, -20, 8, 'mauve'], [-20, -6, 11, 'pink'], [-6, 8, 7, 'plum'], [8, 20, 12, 'hot'], [20, 34, 9, 'mauve']]); z.edge('e', [[-34, -16, 9, 'plum'], [-16, 0, 12, 'pink'], [0, 14, 8, 'mauve'], [14, 34, 11, 'hot']]); z.edge('s', [[-34, -14, 6, 'pink', 'mall'], [-14, 6, 9, 'plum'], [6, 34, 6, 'pink', 'mall']]);
+    z.box(-34.5, -33.9, -27, 27, 0, 1, 'stone');
+    // the strip: four shops you can run through, an archway, and a roof you can fight on
+    z.slab(-28, 28, -14, -2, 3.6, 3.9, 'cream', 'roof', []); for (const [x0, x1, c] of [[-28, -16, 'pink'], [-16, -4, 'cream'], [4, 16, 'cream'], [16, 28, 'pink']]) {
+      z.wall('x', -2.4, x0, x1, 0, 3.6, c, [[x0 + 1.4, x0 + 5, 1], [x0 + 5.6, x0 + 7.4], [x0 + 8, x0 + 10.8, 1]], 'front'); z.wall('x', -14, x0, x1, 0, 3.6, c, [[x0 + 4.4, x0 + 6.4]]); }
+    z.wall('z', -28, -13.6, -2.4, 0, 3.6, 'pink', [[-9, -7]]); z.wall('z', -16.2, -13.6, -2.4, 0, 3.6, 'cream', [[-11.4, -9.4]]); z.wall('z', -4.4, -13.6, -2.4, 0, 3.6, 'cream', [[-7.6, -5.4]]); z.wall('z', 4, -13.6, -2.4, 0, 3.6, 'cream', [[-10.6, -8.4]]); z.wall('z', 15.8, -13.6, -2.4, 0, 3.6, 'cream', [[-7, -5]]); z.wall('z', 27.6, -13.6, -2.4, 0, 3.6, 'pink', [[-9, -7]]);
+    for (const [x, y, w, d, h] of [[-24.6, -10.6, 4, .8, 1.2], [-24, -6.4, .8, 3.6, 2.1], [-20, -8.6, .8, 3.6, 2.1], [-12.6, -6.6, .8, 3.4, 1.2], [-9, -10, 4, .8, 2.1], [-8, -5.6, 3, .8, 1.2], [8, -10.4, 4, .8, 1.2], [11.6, -6.4, .8, 3.6, 2.1], [20, -6.2, 4, .8, 1.2], [19.6, -10.4, .8, 3.4, 2.1], [24, -9.4, .8, 3.4, 2.1]]) z.at(x, y, w, d, h, 'crate', h > 2 ? 'shelf' : 'counter');
+    z.stairs('e', -28, -21.5, -16, -14, 13, 'cream'); z.box(-21.5, -19.5, -16, -14, 0, 3.9, 'pink'); z.stairs('n', 28, 30, -8.5, -2, 13, 'cream'); z.box(28, 30, -11, -8.5, 0, 3.9, 'pink');
+    z.rail(-28, -6, -2.3, -2, 3.9); z.rail(6, 28, -2.3, -2, 3.9); z.rail(-28, -21.5, -14, -13.7, 3.9); z.rail(-19.5, 20, -14, -13.7, 3.9); z.rail(-28, -27.7, -13.7, -2.3, 3.9); z.rail(27.7, 28, -8.5, -2.3, 3.9);
+    for (const [x, y] of [[-23, -7], [-12, -10.6], [-9, -5], [9, -10], [14, -5.4], [22, -10.4]]) z.at(x, y, 2, 1.7, 1.2, 'grey', 'ac', 3.9); z.at(0, -4, 6, 1.2, 2.6, 'hot', 'sign', 3.9);
+    z.ladder(15.4, -2, 's', 0, 4.8); z.ladder(-22, 15, 'w', 0, 4.5); z.ladder(21, 15, 'e', 0, 3.2);
+    // fuel stop and diner in the car park
+    z.box(-22, -8, 11, 19, 4, 4.5, 'pink', 'canopy'); for (const x of [-20.6, -9.4]) for (const y of [12, 18]) z.at(x, y, .7, .7, 4, 'cream'); for (const x of [-17, -13]) z.at(x, 15, 1.2, 2.6, 1.5, 'rust', 'pump');
+    z.box(9, 21, 11, 19, 2.9, 3.2, 'teal', 'roof'); z.wall('x', 11, 9, 21, 0, 2.9, 'cream', [[10, 13.4, 1.1], [14, 16], [16.6, 20, 1.1]], 'diner'); z.wall('x', 18.6, 9, 21, 0, 2.9, 'cream', [[10, 14.4, 1.1], [17, 19]], 'diner'); z.wall('z', 9, 11.4, 18.6, 0, 2.9, 'cream', [[12.4, 14, 1.1], [15, 17]], 'diner'); z.wall('z', 20.6, 11.4, 18.6, 0, 2.9, 'cream', [[13, 17, 1.1]], 'diner'); z.at(14.6, 16.2, 5, .8, 1.1, 'rust', 'counter');
+    [[-28, 5, 1, 'rust'], [-24.4, 5.2, 1, 'white'], [-13, 5, 1, 'teal'], [2, 5.4, 1, 'olive'], [9, 5, 1, 'pink'], [20, 5.4, 1, 'cream'], [27.6, 5, 1, 'wine'], [-27, 22, 0, 'orange'], [0, 22, 0, 'white'], [1, 14, 1, 'wine'], [26, 16, 1, 'teal'], [16, 23.4, 0, 'rust']].forEach(c => z.car(...c));
+    for (const [x, y, w, d] of [[-19, 6, 3, 1.6], [-4, 9.6, 1.6, 4], [15, 6, 3, 1.6], [-4, 19, 1.6, 4], [25, 21.6, 4, 1.6], [-30.8, 14, 1.4, 4]]) z.at(x, y, w, d, 1.1, 'stone', 'planter');
+    barriers(z, [[-8, 1.4, 3, .8], [6, 1.4, 3, .8], [-31, -5, .8, 3], [0, -8, .8, 3], [-12, -20, .8, 3], [8, -19, 3, .8], [31.6, 8, .8, 3], [-6, 24.6, 3, .8]]); crates(z, [[-31.4, -22, 1.4, 1.2], [-4, -17, 1.4, 1.2], [-2.6, -17.2, 1.2, 2.2], [15, -23, 1.4, 1.2], [20, -16, 1.4, 1.2], [26, -21, 1.4, 1.2], [-20, -23.6, 1.4, 1.2]]); z.at(-14, -23.8, 3, 1.4, 1.3, 'teal', 'crate'); z.at(3, -23.8, 3, 1.4, 1.3, 'olive', 'crate');
+    z.ruin(-29.6, -26.6, 10, 10.6); z.ruin(-2.4, .6, 11, 11.6); z.ruin(4.6, 5.2, 16, 19); z.ruin(23, 23.6, 9, 12); z.ruin(-21, -18, 1.2, 1.8); z.ruin(20, 23, 1.2, 1.8); z.ruin(-25, -24.4, -21, -18); z.ruin(11, 14, -20.6, -20);
+    z.rects.push([-31, 31, -3, 2.6, 'walk'], [-34, -31.6, -27, 27, 'walk'], [-34, 34, -26.4, -25, 'walk'], [-34, 34, 25, 27, 'walk'], [8, 22, 10, 20, 'walk']); for (let x = -30; x <= 30; x += 3.6) z.lines.push([[[x, 3], [x, 7.6]], .1, 'paint']); for (const s of [[-30, 24.4], [-3, 24.4]]) z.lines.push([[[s[0], s[1]], [s[0] + 8, s[1]]], .1, 'paint']);
+    z.cross.push([-1, 3, 1], [-33, -18, 0]); z.arrows.push([-20, 9.4, 0], [16, 8.8, Math.PI], [0, -11, Math.PI / 2], [-6, -21, 0]); for (let i = 0; i < 24; i++) z.smears.push([-31 + i * 2.7, [9, 21, 4.6, -19][i % 4]]);
+    z.palms = [[-32.6, -14, 0, 7.6], [-32.6, 2, 0, 8], [-32.6, 21, 0, 7], [-4, 10.6, 1.1, 6.6], [-4, 20, 1.1, 6], [15, 6, 1.1, 6], [-19, 6, 1.1, 6.4], [25, 21.6, 1.1, 6], [-30.8, 15, 1.1, 6]]; z.lamps = [[-10, 8.4], [6, 9], [22.6, 8.6], [-24, 20], [5, 23], [-32, -8], [-16, 1.8], [16, 1.8], [-8, -16], [18, -18]]; z.cables = [[[-14, 9, -27], [-13, 4.6, -13.6], 1.2], [[14, 10, -27], [12, 4.6, -13.6], 1.4]];
+    z.mural = [17.6, 7.4, 26.9, Math.PI]; z.menu = { cam: [-3.6, 1.35, 4.4], look: [-20, 1.7, 1.6], hero: [-7.8, 0, 2.9, -1.95], small: { cam: [-3.2, 1.35, 4], look: [-11, -.5, 3], hero: [-7.7, 0, 3.2, -1.95] } };
+    return z.done();
+  }
+
+  // ------------------------------------------------------------------ Rust Yard
+  function rust() {
+    const z = new Zone('rust', 'Rust Yard', { x0: -33.4, x1: 33.4, z0: -26.4, z1: 26.4 });
+    const box = (x, y, turn, c, lift = 0, h = 2.6) => { const [w, d] = turn ? [2.5, 6.4] : [6.4, 2.5]; z.box(x - w / 2, x + w / 2, y - d / 2, y + d / 2, lift, lift + h, c, 'can'); };
+    for (const [a, b, h, c] of [[-34, -26, 5.2, 'rust'], [-26, -18, 7.8, 'teal'], [-18, -10, 5.2, 'orange'], [-10, -2, 7.8, 'rust'], [-2, 6, 5.2, 'wine'], [6, 14, 7.8, 'orange'], [14, 22, 5.2, 'teal'], [22, 34, 7.8, 'rust']]) { z.edge('n', [[a, b, h, c, 'pile']], 4); z.edge('s', [[a, b, h === 5.2 ? 7.8 : 5.2, c, 'pile']], 4); }
+    z.edge('e', [[-30, -20, 5.2, 'teal', 'pile'], [-20, -10, 7.8, 'rust', 'pile'], [-10, 0, 5.2, 'orange', 'pile'], [0, 10, 7.8, 'wine', 'pile'], [10, 20, 5.2, 'rust', 'pile'], [20, 30, 7.8, 'teal', 'pile']], 4); z.box(-34.5, -33.9, -27, 27, 0, 1, 'stone');
+    // the repair shed: big doors, a mezzanine, workbenches
+    z.box(-22, -4, -11, 8, 6, 6.4, 'rust', 'shedroof'); z.wall('x', -11, -22, -4, 0, 6, 'rust', [[-20, -16.6]], 'tin'); z.wall('x', 7.6, -22, -4, 0, 6, 'rust', [[-16, -9]], 'tin'); z.wall('z', -22, -10.6, 7.6, 0, 6, 'teal', [[-2, 3.4]], 'tin'); z.wall('z', -4.4, -10.6, 7.6, 0, 3, 'rust', [[1, 5.6]], 'tin'); z.wall('z', -4.4, -7.4, 7.6, 3, 6, 'rust', [], 'tin');
+    z.slab(-21.6, -4, -10.6, -7.4, 2.7, 3, 'metal', 'deck', [[-10.6, -5.6, -7.6, -7.4]]); z.rail(-21.6, -10.4, -7.6, -7.4, 3); z.stairs('e', -10.4, -5.9, -7.4, -5.6, 9, 'metal'); z.box(-5.9, -4.4, -7.4, -5.6, 0, 3, 'metal');
+    for (const [x, y, w, d] of [[-18, 0, 3.4, 1.1], [-13, -2.4, 1.1, 3.4], [-9, 2, 3.4, 1.1], [-18.6, 5, 3, 1]]) z.at(x, y, w, d, 1.1, 'crate', 'counter');
+    // the catwalk from the mezzanine out to the container tower
+    z.box(-4.4, 12, -10.6, -8.6, 2.7, 3, 'metal', 'deck'); z.rail(-4, 12, -10.6, -10.4, 3); z.rail(-4, 5, -8.8, -8.6, 3); z.rail(8, 12, -8.8, -8.6, 3); for (const x of [0, 6, 11]) z.at(x, -9.6, .3, .3, 2.7, 'dark'); z.stairs('n', 5, 7.6, -8.6, -4.1, 9, 'metal');
+    box(15.2, -9.6, 0, 'orange', 0, 3); box(15.2, -12.2, 0, 'teal', 0, 3); box(15.2, -12.2, 0, 'rust', 3); z.box(18.4, 20.4, -11, -8.4, 0, 3, 'metal', 'deck'); z.stairs('n', 18.4, 20.4, -8.4, -3.9, 9, 'metal');
+    // the maze
+    box(2, 2, 1, 'teal'); box(2, 2, 1, 'orange', 2.6); box(8, 3.6, 0, 'rust'); box(13.6, 0, 1, 'wine'); box(20, 3, 0, 'teal'); box(24.6, -4, 1, 'orange'); box(24.6, -4, 1, 'rust', 2.6); box(27, 6, 1, 'rust'); box(12, 9.4, 0, 'orange'); box(20.4, 11, 1, 'wine'); box(4, 11, 1, 'rust'); box(12, 17, 1, 'teal'); box(12, 17, 1, 'orange', 2.6); box(20, 19.4, 0, 'rust'); box(2, 20, 0, 'wine'); box(-8, 14, 0, 'teal'); box(-10, 20.6, 0, 'orange'); box(-17, 16.4, 1, 'rust'); box(-26.6, 8, 1, 'orange'); box(-27, -8, 1, 'teal'); box(-27, -8, 1, 'rust', 2.6); box(-18, -18, 0, 'wine'); box(-8, -17, 1, 'orange'); box(3, -18, 0, 'teal'); box(12, -19.6, 0, 'rust'); box(23, -17, 1, 'teal'); box(29.6, -14, 1, 'wine');
+    z.ladder(.75, 2, 'w', 0, 5.2); z.ladder(13, -10.95, 's', 3, 6); z.ladder(23.35, -4, 'w', 0, 5.2); z.ladder(12, 13.8, 'n', 0, 5.2); z.ladder(-25.75, -8, 'e', 0, 5.2);
+    // parts of giant dead robots
+    z.box(-29, -20.6, 13.4, 16.2, 0, 1.9, 'white', 'arm'); z.box(-31.6, -29, 12.4, 17.4, 0, 1.4, 'white', 'fist'); z.box(24, 30, 14.6, 20, 0, 2.6, 'white', 'skull'); z.box(-32, -28.6, -20, -14, 0, 1.6, 'white', 'arm'); z.box(28.4, 31.4, -3, 1.4, 0, 1.3, 'white', 'fist');
+    crates(z, [[8, 1.6, 1.3, 1.3], [17, 4.8, 1.3, 1.3], [-12.2, 13.6, 1.3, 1.3], [-21.4, -17, 1.3, 1.3], [6.8, -16.4, 1.3, 1.3], [10, 13, 1.3, 1.3], [22.4, 21.4, 1.3, 1.3], [-24.6, 6, 1.3, 1.3], [26.8, -1.2, 1.3, 1.3], [-10.4, -13.6, 1.4, 1.2], [-30.8, 1, 1.4, 1.2]]); barriers(z, [[-25, 0, .8, 3], [-13, 10.4, 3, .8], [6, 7, .8, 3], [17, 14, 3, .8], [-3, -14, .8, 3], [17.6, -5.6, .8, 3], [-24, -13, 3, .8], [-22, 22, 3, .8], [-2.4, 9, .8, 2.6], [8, 23.6, .8, 3], [28.6, 23.6, 3, .8], [18, -23, 3, .8], [-6, -23.4, 3, .8]]);
+    z.ruin(-31, -28, -2.6, -2); z.ruin(-2.6, .4, -3, -2.4); z.ruin(9.6, 10.2, -4, -1); z.ruin(17, 20, 7, 7.6); z.ruin(-15, -14.4, 22, 25); z.ruin(7, 7.6, 14, 17); z.ruin(27, 30, -8.4, -7.8); z.ruin(-15, -12, -15, -14.4);
+    z.rects.push([-34, -31.8, -27, 27, 'walk'], [-22, -4, -11, 8, 'floor']); z.lines.push([[[-30, 11], [-14, 10.4], [-1, 14.4], [8, 6.4], [30, 11]], .14, 'paint'], [[[-30, -12.6], [-12, -12.6], [0, -14.6], [20, -14.4], [32, -20]], .14, 'paint']); z.arrows.push([-12.5, 9.6, -Math.PI / 2], [0, -6, 0]); for (let i = 0; i < 26; i++) z.smears.push([-31 + i * 2.5, [10.6, -14, 23, -3, 5][i % 5]]);
+    z.palms = [[-32.8, 6, 0, 7], [-32.8, -11, 0, 8], [-32.8, 22, 0, 7]]; z.lamps = [[-23, -4], [-3, 7], [16.6, 6.6], [6, -13.6], [-20, 11.4], [24, 9.6], [-23, 19]]; z.crane = true; z.cables = [[[-22, 5.6, -4], [-27, 5.2, -8], .8], [[-4, 5.6, 4], [2, 5.2, 2], .7]];
+    z.menu = { cam: [-3, 1.35, 10.6], look: [-20, 1.9, 9.6], hero: [-7, 0, 9.3, -1.95], small: { cam: [-2.6, 1.35, 10.4], look: [-10, -.4, 9.8], hero: [-6.9, 0, 10, -1.95] } };
+    return z.done();
+  }
+
+  // ------------------------------------------------------------------ Clock Plaza, the final
+  function plaza() {
+    const z = new Zone('plaza', 'Clock Plaza', { x0: -30.4, x1: 30.4, z0: -27.4, z1: 27.4 });
+    z.edge('n', [[-31, 31, 11, 'grey', 'garage']]); z.edge('s', [[-31, 31, 6, 'pink', 'mall']]); z.edge('e', [[-34, -20, 5.4, 'rust', 'pile'], [-20, -8, 8, 'orange', 'pile'], [-8, 6, 5.4, 'teal', 'pile'], [6, 20, 8, 'rust', 'pile'], [20, 34, 5.4, 'wine', 'pile']], 4);
+    for (const [a, b, h, c] of [[-34, -20, 9, 'plum'], [-20, -6, 12, 'hot'], [6, 20, 10, 'mauve'], [20, 34, 13, 'plum']]) z.box(-38, -31, a, b, 0, h, c, 'shop'); z.box(-31.6, -31, -6, 6, 0, 1, 'stone'); z.sea = -38;
+    z.hand = { from: .8, to: 13, half: .55, top: 1.1 }; z.box(-1.3, 1.3, -1.3, 1.3, 0, 1.5, 'metal', 'hub');
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const X = (a, b) => sx > 0 ? [a, b] : [-b, -a], Z = (a, b) => sz > 0 ? [a, b] : [-b, -a];
+      z.box(...X(9, 14), ...Z(14, 15.5), 0, 1.1, 'stone', 'planter'); z.box(...X(14, 15.5), ...Z(9, 14), 0, 1.1, 'stone', 'planter'); z.box(...X(14, 15.5), ...Z(14, 15.5), 0, 2.7, 'mauve', 'banner');
+      // raised corner with two ways up, linked to the balcony
+      z.box(...X(20, 30.4), ...Z(17, 27.4), 0, 1.5, 'stone'); sx > 0 ? z.stairs('e', 18, 20, ...Z(19, 23), 4, 'cream') : z.stairs('w', -20, -18, ...Z(19, 23), 4, 'cream'); sz > 0 ? z.stairs('s', ...X(24, 28), 15, 17, 4, 'cream') : z.stairs('n', ...X(24, 28), -17, -15, 4, 'cream');
+      z.at(sx * 23, sz * 20, 1.6, 1.6, 1.2, 'crate', 'crate', 1.5); z.at(sx * 27.4, sz * 24.6, 3, .8, 1.1, 'stone', 'barrier', 1.5);
+      sx > 0 ? z.stairs('w', 17.5, 20, ...Z(24.4, 27.4), 5, 'cream', 1.5) : z.stairs('e', -20, -17.5, ...Z(24.4, 27.4), 5, 'cream', 1.5); }
+    for (const s of [-1, 1]) { const a = s < 0 ? [-27.4, -24.4] : [24.4, 27.4], r = s < 0 ? [-24.7, -24.4] : [24.4, 24.7]; z.box(-17.5, 17.5, ...a, 2.7, 3, 'stone', 'bridge'); z.rail(-17.5, -3, ...r, 3); z.rail(3, 17.5, ...r, 3); for (const x of [-17, -9, 9, 17]) z.at(x, s * 24.8, .8, .8, 2.7, 'stone'); z.at(0, s * 26, 3, .8, 1.1, 'stone', 'barrier', 3);
+      const z0 = s < 0 ? -20 : 18; z.box(-4.2, -2.6, z0, z0 + 2, 0, 4, 'stone'); z.box(2.6, 4.2, z0, z0 + 2, 0, 4, 'stone'); z.box(-4.6, 4.6, z0 - .2, z0 + 2.2, 4, 5, 'cream', 'lintel');
+      const x0 = s < 0 ? -21 : 19; z.box(x0, x0 + 2, -5.4, -3.8, 0, 4, 'stone'); z.box(x0, x0 + 2, 3.8, 5.4, 0, 4, 'stone'); z.box(x0 - .2, x0 + 2.2, -5.8, 5.8, 4, 5, 'cream', 'lintel'); }
+    barriers(z, [[-9, -21.6, 3, .8], [9, 21.4, 3, .8], [25, -5, .8, 3], [25, 6, .8, 3], [-25, 5, .8, 3], [-25, -6, .8, 3], [-14, 21, .8, 3], [13, -21, .8, 3], [-6.4, 0, .8, 2.4], [6.4, 0, .8, 2.4]]); stalls(z, [[-27.6, 11, 1.2, 2.6], [-27.6, -11, 1.2, 2.6], [27.6, 11, 1.2, 2.6], [27.4, -10, 1.2, 2.6], [8.6, -23, 2.4, 1.2], [-8.6, 23, 2.4, 1.2]]);
+    z.ladder(4.6, -19, 'e', 0, 5); z.ladder(-4.6, 19, 'w', 0, 5); z.ladder(13, -24.4, 's', 0, 3.9); z.ladder(-13, 24.4, 'n', 0, 3.9);
+    z.ruin(-1.6, 1.6, -9.4, -8.8); z.ruin(-1.6, 1.6, 8.8, 9.4); z.ruin(-9.6, -9, -5, -2); z.ruin(9, 9.6, 2, 5); z.ruin(-23.4, -22.8, -13, -10); z.ruin(22.8, 23.4, 10, 13); z.ruin(-13, -10, 17.6, 18.2); z.ruin(10, 13, -18.2, -17.6);
+    z.disc = true; z.rects.push([-31, 31, -28, 28, 'plaza']); for (let i = 0; i < 18; i++) z.smears.push([-29 + i * 3.4, i % 2 ? 21 : -21]);
+    z.palms = [[14.7, -14.7, 2.5, 4], [-14.7, 14.7, 2.5, 4], [14.7, 14.7, 2.5, 4.4], [-14.7, -14.7, 2.5, 4.2], [29.6, 18, 1.5, 6], [-29.6, 18, 1.5, 6], [29.6, -18, 1.5, 6], [-29.6, -18, 1.5, 6]]; z.lamps = [[-18, -8], [-18, 8], [18, -8], [18, 8], [-8, -17.4], [8, 17.4], [-29, 0], [29, 2]]; z.crane = true;
+    z.menu = { cam: [8.6, 1.7, 7.4], look: [-6, 2.4, -1], hero: [4.3, 0, 3.9, -2.2], small: { cam: [8.8, 1.6, 7.2], look: [1, -.4, 1.8], hero: [5, 0, 4.4, -2.2] } };
+    return z.done();
+  }
+
+  const make = { neon, garage, mall, rust, plaza };
+  const out = { K, TOUGH, make, RUBBLE, WHOLE, names: { neon: 'Neon Row', garage: 'The Garage', mall: 'Sunset Strip Mall', rust: 'Rust Yard', plaza: 'Clock Plaza' } };
+  if (typeof module !== 'undefined') module.exports = out; else root.MAP = out;
+})(this);

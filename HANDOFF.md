@@ -1,0 +1,49 @@
+# Where Time Snap stands
+
+Handed over 31 December 2026 from a Claude chat. The code in site/ is the same as the live version he plays:
+https://claude.ai/artifact/3AM16htzSVS6WKcyri92AJ (private, titled "Time Snap prototype").
+
+## How it got here
+1. **The idea.** An extraction shooter or battle royale unlike anything done before. The reaction he wants: people ask "why?", then play it and love it. It began as "bullets never leave" plus body swapping. He dropped body swapping and hanging bullets and kept one thing: bullets go back to where they were shot and redo their path while play continues.
+2. **Version 1.** One small map, just to test the snap. He found it fun, and asked for a design brief to take to ChatGPT (design/Time-Snap-Game-Brief.md).
+3. **Version 2.** Built from the art ChatGPT made: the robot, the 16 expressions and the five districts.
+4. **Version 3.** Five separate zones, crouch and slide, five weapons, six time gadgets, extraction, last robot running and team battle, City Run.
+5. **Version 4, the current one.** Demolition, debris physics, 14 weapons, clip reloads and shell ejection, armor, five power-ups, ladders, the title screen with a live fight, loadouts, robot customizing, team colors, deathmatch and Last Stand. **He hasn't given feedback on this version yet.** The last question to him was what feels off first: the movement, the guns, or how easily walls break.
+
+## What he likes
+The maps, the sliding, and the extraction, last robot running and team battle modes.
+
+## What he said still needed work before version 4
+Movement ("still needs a little work"), the gap between wrist and hand (rebuilt since), weak team colors (fixed since), Era Shift feeling pointless because walls never broke (they do now). He also asked for "extremely good" physics.
+
+## What's in the game now
+- **Modes:** extraction, last robot running, team battle, deathmatch, Last Stand (waves). City Run chains two districts and then Clock Plaza.
+- **Zones:** Neon Row, The Garage, Sunset Mall, Rust Yard, Clock Plaza.
+- **Weapons:** machine gun, SMG, burst rifle, shotgun, minigun, sniper, crossbow, bouncer, delay rifle, rocket launcher, grenade launcher, pistol, revolver, laser knife.
+- **Time gear:** snap grenade, slow bubble, recall, echo, snap trigger, era shift.
+- **Power-ups:** jetpack, X-ray eyes, jump boots, ace aim, iron shell.
+
+## Known gaps
+- Never tested by Claude on a real graphics card or a real phone, so frame rate is unknown. About 500 to 600 draw calls a frame in busy scenes. If it stutters, start with the robots, which are around 35 separate meshes each.
+- No online play. Everyone else is a bot, and the player picks both team colors.
+- Weapon models were built in code. design/Time-Snap-Weapon-Art-Request.docx asks ChatGPT for weapon art; no weapon art has come back yet.
+- Sound is all synthesized. No music.
+- Bots don't pick up the jetpack or X-ray eyes.
+- Broken walls don't reopen new routes for bots, because their path map is made once per zone.
+
+## Where he wants to go
+He has said the game is already on itch.io as an HTML game, and that he wants to rebuild it as an installable multiplayer PC game (.exe) he can sell, possibly in Godot. **Godot isn't final.** Before starting, settle these with him:
+1. Rebuild in Godot, or wrap this web version as a desktop app first.
+2. How multiplayer runs: a player hosts, or dedicated servers (which cost money every month).
+3. Which mode ships first online. Two to eight players in one zone is a much smaller first step than twelve in all five.
+
+Things to know for that work:
+- sim.js is the design in code form. Port its numbers and behavior first, then the looks.
+- Online, the server has to own the list of fired shots and the moment of each snap, or players will see different old bullets.
+- Wall damage has to be shared too, because old bullets fly through holes that weren't there before.
+
+## Files
+- design/: the brief, the weapon art request, and ChatGPT's handoff notes. Where they disagree with CLAUDE.md, CLAUDE.md is newer.
+- art/robot: the two six-view sheets and the expression sheet. The tall model is the approved one.
+- art/districts: the city overview and concept art for four districts.
+- art/screenshots: how version 4 looks.
