@@ -33,7 +33,7 @@ class LOOKS {
       b.g.updateWorldMatrix(false, true); const away = b.g.position.distanceTo(cam.position) * zoom > this.far, p = b.mat.paint;
       for (const m of b.pieces) { let o = m; while (o !== b.g && o.visible) o = o.parent; if (!o.visible) continue; const suit = m.material === b.mat, g = this.group(away && ART.far.get(m.geometry) || m.geometry, suit); if (g.count >= 40) continue; const i = g.count++; g.setMatrixAt(i, m.matrixWorld); if (suit) { const a = g.geometry.attributes, s = p.uS.value, c = p.uA.value; a.iS.setXYZW(i, s.r, s.g, s.b, p.uK.value); a.iA.setXYZ(i, c.r, c.g, c.b); } }
     }
-    for (const g of this.groups.values()) if (g.count) { g.instanceMatrix.needsUpdate = true; const a = g.geometry.attributes; if (a.iS) a.iS.needsUpdate = a.iA.needsUpdate = true; }
+    for (const g of this.groups.values()) if (g.visible = g.count > 0) { g.instanceMatrix.needsUpdate = true; const a = g.geometry.attributes; if (a.iS) a.iS.needsUpdate = a.iA.needsUpdate = true; }
   }
 
   // ---------- soft patches: dark ones under things, warm ones around lamps ----------
