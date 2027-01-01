@@ -23,4 +23,5 @@ if (zones.includes('city')) { // 3. Battle royale: old shots stay inside the sto
   }
   if (loose || bad || !seen) fail++; console.log('storm:', loose ? `${loose} OLD SHOTS GOT OUT` : bad ? 'A MATCH NEVER ENDED' : 'ok', `(${seen} positions checked, ${later} robots lost to ghosts of earlier matches)`);
 }
+try { require('child_process').execFileSync(process.execPath, [`${__dirname}/tools/stamp.js`, 'check'], { stdio: 'inherit' }); } catch (e) { fail++; } // 4. every file is asked for by its newest mark
 process.exit(fail ? 1 : 0);
