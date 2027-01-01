@@ -157,7 +157,7 @@
   }
 
   const NAMES = ['Cog', 'Rivet', 'Piston', 'Sprocket', 'Gasket', 'Widget', 'Dynamo', 'Ratchet', 'Flange', 'Solder', 'Torque', 'Bolt', 'Crank', 'Spanner', 'Camshaft', 'Grommet', 'Bearing', 'Pulley', 'Throttle', 'Gearbox', 'Toggle', 'Winch', 'Axle', 'Lever'];
-  const rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = a => a[Math.floor(Math.random() * a.length)];
+  const botName = i => NAMES[i < 12 ? (i + 11) % 12 : i % NAMES.length], rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = a => a[Math.floor(Math.random() * a.length)];
   const BOTGUNS = ['rifle', 'rifle', 'rifle', 'smg', 'smg', 'burst', 'burst', 'shotgun', 'sniper', 'crossbow', 'bouncer', 'delay', 'minigun', 'rocket', 'launcher'];
   const pace = (g, r) => r.human ? g.speed : g.bots || g.speed;
   const gapTo = (b, x, y, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1), Math.max(b.z0 - z, 0, z - b.z1));
@@ -165,10 +165,10 @@
   class Sim {
     // human: true puts the player in slot 0. count: how many robots in total.
     // players: for a match with friends, who sits where: [{ i, name, kit: { main, side, gear }, here }]. here marks the one at this computer
-    constructor({ human = true, count = 12, tune = {}, zone = 'neon', main = 'rifle', side = 'pistol', gear = 'grenade', players = null, past = [] } = {}) {
+    constructor({ human = true, count = 12, tune = {}, zone = 'neon', main = 'rifle', side = 'pistol', gear = 'grenade', players = null, past = [], gale = null } = {}) { // gale: the host's plan of the storm
       const old = !['team', 'ffa', 'stand'].includes(tune.mode); // in the snap modes, new bullets from bots matter less
       this.T = Object.assign({}, T, old ? { botK: .25, botRest: 3.1, botError: .23, botTool: 2.2 } : tune.mode === 'stand' ? { botK: .3 } : {}, tune); this.zone = use(zone); this.GUNS = GUNS;
-      const mode = this.T.mode, extract = mode === 'extract', royale = mode === 'royale', squad = royale ? this.T.squad : 1; if (royale) { this.T.snaps = false; this.T.guns = GUNS; this.T.ray = ray; this.T.floorAt = floorAt; this.storm = new Storm(Z, this.T, past); } this.teams = mode === 'team'; this.lives = mode === 'team' || mode === 'ffa';
+      const mode = this.T.mode, extract = mode === 'extract', royale = mode === 'royale', squad = royale ? this.T.squad : 1; if (royale) { this.T.snaps = false; this.T.guns = GUNS; this.T.ray = ray; this.T.floorAt = floorAt; this.storm = new Storm(Z, this.T, past, gale); } this.teams = mode === 'team'; this.lives = mode === 'team' || mode === 'ffa';
       this.time = 0; this.snaps = 0; this.next = this.T.snapGap; this.phase = 'run'; this.phaseT = 0; this.wave = 0; this.waveT = 2;
       this.shots = []; this.live = []; this.echo = []; this.back = []; this.ghosts = []; this.bursts = []; this.thrown = []; this.bubbles = []; this.decoys = []; this.eraOn = []; this.fuses = [];
       this.events = []; this.over = false; this.score = [0, 0]; this.wrecked = 0;
@@ -177,7 +177,7 @@
       this.robots = Array.from({ length: count }, (_, i) => {
         const team = this.teams ? i % 2 : mode === 'stand' ? (i ? 1 : 0) : squad > 1 ? Math.floor(i / squad) : -1, p = this.teams ? scatter(1, n => roomy(n) && (Z.sides ? n.x > Z.sides[team][0] && n.x < Z.sides[team][1] : team ? n.x > mid + 14 : n.x < mid - 14), taken)[0] : spots[i], who = players?.find(q => q.i === i), hum = players ? !!who : human && i === 0;
         if (who) ({ main, side, gear } = who.kit);
-        const r = { id: i, human: hum, away: !!who && !who.here, kit: who?.kit, team, name: who && !who.here ? who.name : hum ? 'You' : NAMES[i < 12 ? (i + 11) % 12 : i % NAMES.length], x: p.x, y: p.y, z: p.z, kills: 0, echoKills: 0, afterKills: 0, deaths: 0, cores: 0, shotT: -9, hurtT: -9, ai: { greed: 1 + Math.floor(Math.random() * 3), brave: Math.random() } };
+        const r = { id: i, human: hum, away: !!who && !who.here, kit: who?.kit, team, name: who && !who.here ? who.name : hum ? 'You' : botName(i), x: p.x, y: p.y, z: p.z, kills: 0, echoKills: 0, afterKills: 0, deaths: 0, cores: 0, shotT: -9, hurtT: -9, ai: { greed: 1 + Math.floor(Math.random() * 3), brave: Math.random() } };
         this.fresh(r, hum ? main : any(BOTGUNS), hum ? side : Math.random() < .3 ? 'revolver' : 'pistol', hum ? gear : any(GEARS)); if (mode === 'stand' && i) r.alive = false; return r;
       });
       this.me = players ? this.robots.find(r => r.human && !r.away) || null : human ? this.robots[0] : null; this.shoves = []; // away: a friend's robot, moved by their own computer (net.js)
@@ -216,9 +216,10 @@
       if (this.storm) this.weather(dt); this.fly(dt); this.tools(dt); this.clock(dt); this.pickups(dt); if (this.gate) this.leave(dt); this.rules(dt);
     }
     weather(dt) { // the storm moves on, and its ghosts fire
-      const S = this.storm, me = this.robots[this.watch] || this.me; S.tick(dt, this.time, e => this.events.push(e)); S.listen(this.shots, this.robots); S.haunt(dt, this.robots, me, GUNS, this.T.echoSpeed);
+      const S = this.storm; S.tick(dt, this.time, e => this.events.push(e)); S.listen(this.shots, this.robots); S.feel(dt, this.robots); this.haunt(dt);
       for (const r of this.robots) if (r.alive && r.inStorm !== r.wasIn) { r.wasIn = r.inStorm; this.events.push({ type: 'stormIn', who: r, on: r.inStorm }); }
     }
+    haunt(dt) { this.storm.haunt(dt, this.robots, [this.robots[this.watch] || this.me, ...(this.net?.eyes || [])].filter(Boolean), this.T.echoSpeed); }
     upkeep(r, dt) { // what goes on inside every robot, whoever is driving
         const slow = r.slow = this.slowAt(r.x, r.y + .9, r.z), d = slow ? dt * .4 : dt; // robots in a slow bubble live at 40% speed
         if (r.hp < 100 && this.time - r.hurtT > this.T.mendWait) r.hp = Math.min(100, r.hp + this.T.mend * dt);
@@ -372,7 +373,7 @@
       for (let i = 0; i < r.cores; i++) { const a = i * 2.4, d = r.cores > 1 ? .9 : 0; this.cores.push({ x: r.x + Math.cos(a) * d, z: r.z + Math.sin(a) * d, y: r.y }); } r.lost = r.cores; r.cores = 0;
       if (this.items.length < this.room && r.ground) this.items.push({ x: r.x, y: r.y, z: r.z, gun: r.main, wait: 0, ttl: 25 });
       if (by !== r && by.team >= 0 && by.team === r.team) {} else if (by !== r) { by.kills++; if (isEcho) by.echoKills++; if (!by.alive) by.afterKills++; } else if (this.T.mode === 'ffa') r.kills = Math.max(0, r.kills - 1); if (this.teams) this.score[by === r ? 1 - r.team : by.team]++;
-      const e = { type: 'die', who: r, by, first: this.by(s), echo: isEcho, ago: s.of?.ago || 0, tool: !!owner, knife: how === 'knife', boom: how === 'boom', head, gun: s.gun, age, dead: !by.alive && by !== r && !s.of, dir: [s.dx || 0, s.dz || 0] }; r.death = e; this.events.push(e);
+      const e = { type: 'die', who: r, by, first: this.by(s), echo: isEcho, ago: s.of?.ago || 0, place: r.place, tool: !!owner, knife: how === 'knife', boom: how === 'boom', head, gun: s.gun, age, dead: !by.alive && by !== r && !s.of, dir: [s.dx || 0, s.dz || 0] }; r.death = e; this.events.push(e);
     }
 
     // ---- shooting, stabbing, throwing ----
@@ -561,7 +562,7 @@
     drain() { const e = this.events; this.events = []; return e; }
   }
 
-  const out = { Sim, NAMES, T, GUNS, TIPS, GEAR, GEARS, POWER, POWERS, MAINS, SIDES, use, ray, trace, rayHand, hitRobot, height, eye, floorAt, EYE, EYE_LOW, TALL, LOW, RAD, slab, get zone() { return Z; }, get nodes() { return nodes; } };
+  const out = { Sim, NAMES, botName, T, GUNS, TIPS, GEAR, GEARS, POWER, POWERS, MAINS, SIDES, use, ray, trace, rayHand, hitRobot, height, eye, floorAt, EYE, EYE_LOW, TALL, LOW, RAD, slab, get zone() { return Z; }, get nodes() { return nodes; } };
   out.wrap = wrap;
   if (typeof module !== 'undefined') module.exports = out; else root.SNAP = out;
 })(this);

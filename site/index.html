@@ -40,6 +40,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #scope{position:absolute;inset:0;background:radial-gradient(circle at center,#0000 0 min(37vh,37vw),#121114 min(37.4vh,37.4vw))}#scope i{position:absolute;background:#121114}#scope i:nth-child(1){left:50%;top:0;bottom:0;width:2px;margin-left:-1px}#scope i:nth-child(2){top:50%;left:0;right:0;height:2px;margin-top:-1px}#scope i:nth-child(3){left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#ff3f9f}
 #again{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto;align-items:center;white-space:nowrap}#again button{background:var(--sun);color:#1c1405;min-height:48px;padding:0 22px;border-radius:6px;text-shadow:none}
 
+#watch{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto;align-items:center;white-space:nowrap}#watch button{background:#211f27d9;min-height:48px;padding:0 18px;border-radius:6px}#watch #wend{background:var(--sun);color:#1c1405;text-shadow:none}#watch .chip{padding:11px 16px;font-size:18px}.phone #watch{bottom:12px}.watching #touch button:not(#tpause),.watching #stick{display:none}.phone.watching #call{top:140px}.phone.watching #call .big{font-size:30px;max-width:none}.phone #watch .chip{font-size:15px;padding:12px}.phone #watch button{padding:0 13px}
+
 /* phone controls */
 #touch button{position:fixed;pointer-events:auto;border-radius:50%;background:#211f2799;border:2px solid #fff1dc99;width:62px;height:62px;font-size:14px;padding:0}#touch #tfire{width:92px;height:92px;right:22px;bottom:86px;background:#e2492fb0}
 #tjump{right:126px;bottom:76px}#tduck{right:126px;bottom:8px}#taim{right:58px;bottom:186px}#tswap{right:128px;bottom:150px;font-size:13px!important}#treload{right:12px;bottom:18px;width:54px!important;height:54px!important;font-size:13px!important}#tcam{right:12px;top:66px;width:46px!important;height:46px!important;font-size:12px!important}#tpause{right:12px;top:12px;width:46px!important;height:46px!important}#touch button.on{background:#ffb52ecc;color:#241002;text-shadow:none}
@@ -98,6 +100,7 @@ input[type=text],input:not([type]){font:600 18px "Barlow Semi Condensed",system-
   <div id="body" class="chip"><div id="abar"><i id="ab"></i></div><span id="hp">100</span><div id="bar"><i id="hpb"></i></div></div>
   <div id="ammo" class="chip"><span id="am">30</span><small id="amn">Machine gun</small></div>
   <div id="touch" hidden><div id="stick" hidden><i></i></div><button id="tfire">Fire</button><button id="tjump">Jump</button><button id="tduck">Duck</button><button id="taim">Aim</button><button id="tswap">Weapon</button><button id="treload">Reload</button><button id="tcam">View</button><button id="tpause" aria-label="Pause">II</button></div>
+  <div id="watch" hidden><button id="wprev" aria-label="Watch the one before">&#9664;</button><span id="wname" class="chip"></span><button id="wnext" aria-label="Watch the next one">&#9654;</button><button id="wend">Leave match</button></div>
   <div id="again" hidden><button id="restart">Play again</button><button id="tomenu">Menu</button></div>
 </div>
 <div id="title" hidden><h1>Time Snap</h1><b>Press start</b></div>

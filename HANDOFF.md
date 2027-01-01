@@ -24,10 +24,11 @@ https://claude.ai/artifact/3AM16htzSVS6WKcyri92AJ (private, titled "Time Snap pr
 17. **Version 6.0, playing with friends.** A Friends tab: one player hosts, the others type a five-letter code. 2 to 8 players, bots up to 12, team battle and deathmatch. It all lives in net.js. The match runs on the host's computer; each friend's computer moves its own robot and says what its new bullets hit, and the host decides the rest. A bot takes over when a friend leaves; when the host leaves the match ends. Joining halfway through a match isn't possible, you wait in the room. PeerJS 1.5.5 comes along as site/peerjs.min.js and loads only when a room is opened. **Not tested yet over the real internet**: here it ran in several browsers on one computer with added delay, against a local matchmaking server. It can't work on claude.ai test links, which block direct connections, so it goes out as the itch.io zip.
 18. **Version 6.1, the whole city.** All five zones on one map, joined by streets around the clock, as a seventh choice under Pick a place. New between them: a main street with gates, a raised walkway from Neon Row's roofs past the plaza to the Garage's second deck, an arcade hall, grand steps, a covered market, a car park and a walk along the sea. Solo with bots in every mode except City Run. 24 robots or 12, picked on the loadout step (Last Stand always uses 12). The five old zones and online play are unchanged. Measured in a cloud browser without a graphics card: the city draws about twice as much as Neon Row, and 24 robots add about a tenth on top of 12. Real frame rate on a PC is still to be seen.
 19. **Version 6.2, battle royale with bots.** A new mode on the whole city: 24 robots or 12, as solos, duos, trios or squads, one life each. There is no circle. Time's idea is a storm that swells at the clock, then fills one area at a time in a new order every match and keeps what it took, so it has the whole city after about five and a half minutes. The giant clock hand, a small map and the screen name the next area 14 seconds ahead. Inside, the world is black and white and ghosts of this match and of your last four fire again; only their bullets hurt, and if you linger a ghost comes looking for you. Teammates' ghosts hurt you here. Bots run from the storm and stay with their team. Earlier matches are saved in the player's own browser. The other modes, the five old zones and online play are unchanged. The storm's look on a real graphics card is still to be seen.
+20. **Version 6.3, battle royale with friends.** Battle royale is a third mode in the Friends room: 2 to 8 players, bots up to 24, as solos, duos, trios or squads, and friends pick who they team up with. Everybody has the same storm and the same ghosts, those of the host's last four matches included. Once you're out you look over the shoulder of a teammate, or of anybody when your whole team is out, and switch with the arrows or a click. When only bots are left the host can end the match. Tested in up to eight browsers on one computer with added delay, and in Node with lost packets; **not yet between real homes**. A friend hears about 17 KB a second, so a host with seven friends sends about 1 megabit a second. Two versions can't play together, so everybody has to reload after an update.
 
 ## Agreed for later, not built yet (1 January 2027)
 Time wants this. Each step still needs its own plan and okay:
-1. Battle royale online, and the other modes online once the connection feels good.
+1. The other modes online, once the connection feels good.
 
 ## What he likes
 The maps, the sliding, and the extraction, last robot running and team battle modes.
@@ -36,15 +37,15 @@ The maps, the sliding, and the extraction, last robot running and team battle mo
 Movement ("still needs a little work"), the gap between wrist and hand (rebuilt since), weak team colors (fixed since), Era Shift feeling pointless because walls never broke (they do now). He also asked for "extremely good" physics.
 
 ## What's in the game now
-- **Modes:** extraction, last robot running, team battle, deathmatch, Last Stand (waves), battle royale (whole city, solo with bots). City Run chains two districts and then Clock Plaza.
-- **Zones:** Neon Row, The Garage, Sunset Mall, Rust Yard, Clock Plaza, and The Whole City, which joins them (solo only).
+- **Modes:** extraction, last robot running, team battle, deathmatch, Last Stand (waves), battle royale (whole city, alone with bots or with friends). City Run chains two districts and then Clock Plaza.
+- **Zones:** Neon Row, The Garage, Sunset Mall, Rust Yard, Clock Plaza, and The Whole City, which joins them (online only for battle royale).
 - **Weapons:** machine gun, SMG, burst rifle, shotgun, minigun, sniper, crossbow, bouncer, delay rifle, rocket launcher, grenade launcher, pistol, revolver, laser knife.
 - **Time gear:** snap grenade, slow bubble, recall, echo, snap trigger, era shift.
 - **Power-ups:** jetpack, X-ray eyes, jump boots, ace aim, iron shell.
 
 ## Known gaps
 - Never tested by Claude on a real graphics card or a real phone, so frame rate is unknown. About 500 to 600 draw calls a frame in busy scenes. If it stutters, start with the robots, which are around 35 separate meshes each.
-- Online play covers team battle and deathmatch only, and trusts each player's computer about its own aim and movement, so it suits friends, not strangers.
+- Online play covers team battle, deathmatch and battle royale, and trusts each player's computer about its own aim and movement, so it suits friends, not strangers.
 - Weapon models were built in code. design/Time-Snap-Weapon-Art-Request.docx asks ChatGPT for weapon art; no weapon art has come back yet.
 - Sound is all synthesized. No music.
 - Bots don't pick up the jetpack or X-ray eyes.
