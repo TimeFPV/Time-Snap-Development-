@@ -471,14 +471,14 @@
     anchor(r, [dx, dy, dz], far) { // what the cable would grab, and where that puts your feet. at: where it bites
       const M = this.muzzle(r), h = trace(M.x, M.y, M.z, dx, dy, dz, far); if (!h.axis || h.t < 2.5) return null; const x = M.x + dx * h.t, y = M.y + dy * h.t, z = M.z + dz * h.t, at = [x, y, z];
       if (h.axis === 'y') return { at, x, y: dy < 0 ? y : Math.max(0, y - TALL - .1), z };
-      const ox = h.axis === 'x' ? -Math.sign(dx) : 0, oz = h.axis === 'z' ? -Math.sign(dz) : 0, ix = x - ox * .6, iz = z - oz * .6, top = floorAt(ix, iz, y + 1.7); if (top > y - .1 && fits(ix, top, iz, .3)) return { at, x: ix, y: top + .05, z: iz }; // close to the top edge: all the way up
+      const ox = h.axis === 'x' ? -Math.sign(dx) : 0, oz = h.axis === 'z' ? -Math.sign(dz) : 0, ix = x - ox * .6, iz = z - oz * .6, top = floorAt(ix, iz, y + 1.7); if (top > y - .1 && fits(ix, top, iz, RAD)) return { at, x: ix, y: top + .05, z: iz }; // close to the top edge: all the way up
       return { at, x: x + ox * (RAD + .06), y: Math.max(0, y - 1), z: z + oz * (RAD + .06), wall: true };
     }
     letGo(r) { r.dash = null; if (!r.hook) return; r.hook = null; this.events.push({ type: 'unhook', who: r }); }
     reel(r, k, dt) { // the cable pulls. False once it lets go
       const h = r.hook; if (!h) return false; const x = h.x - r.x, y = h.y - r.y, z = h.z - r.z, l = Math.hypot(x, y, z), press = k.jump && !r.jumped; h.t += dt; if (l < h.best - .02) { h.best = l; h.stall = 0; } else h.stall += dt;
-      if (l < .7 || h.t > 2 || h.stall > .2 || (press && h.t > .1)) { const near = l < .7; this.letGo(r); if (near) { r.vx *= .2; r.vz *= .2; r.vy = h.wall ? 6.5 : Math.min(2, r.vy); } else if (press) r.vy = Math.max(r.vy, 6); r.jumped = k.jump; r.wantJump = r.hop = 0; r.air = 1; return false; } // against a wall you get a hop, enough to grab a ledge
-      const v = Math.min(MODS.grapple.speed, l / dt * .9); r.vx = x / l * v; r.vy = y / l * v; r.vz = z / l * v; r.slideT = 0; r.onLadder = null; r.cr = Math.max(0, r.cr - dt * 6.5); r.jumped = k.jump; r.air = 1; return true;
+      if (l < .7 || h.t > 2 || h.stall > .35 || (press && h.t > .1)) { const near = l < .7; this.letGo(r); if (near) { r.vx *= .2; r.vz *= .2; r.vy = h.wall ? 6.5 : Math.min(2, r.vy); } else if (press) r.vy = Math.max(r.vy, 6); r.jumped = k.jump; r.wantJump = r.hop = 0; r.air = 1; return false; } // against a wall you get a hop, enough to grab a ledge
+      const v = Math.min(MODS.grapple.speed, l / dt * .9); r.vx = x / l * v; r.vy = y / l * v; r.vz = z / l * v; if (h.stall > .04) r.vy = Math.max(r.vy, 7); r.slideT = 0; r.onLadder = null; r.jumped = k.jump; r.air = 1; return true;
     }
     // Ghost sight: the old bullets that will fly past this robot. Each one: the shot, from and to in metres along its path, and how soon, from 0 (some day) to 1 (now)
     foresee(r, max = 130) {

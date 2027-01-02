@@ -109,7 +109,7 @@ const crateM = crowd((() => { const b = new ART.Bag(), c = 0x3d6a5f; b.box(0, .2
 const lidM = crowd((() => { const b = new ART.Bag(); b.box(0, .06, .29, .88, .13, .6, 0x4b7f72); b.box(0, .14, .29, .7, .05, .44, 0x4b7f72); for (const x of [-.3, .3]) b.box(x, .07, .29, .09, .15, .63, brass); b.box(0, .03, .6, .16, .12, .05, joint); return b.geo(); })(), ART.toon(), 70); crateM.castShadow = lidM.castShadow = true;
 const flying = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(GEARGEO.grenade, ART.toon()); m.visible = false; m.castShadow = true; scene.add(m); return m; });
 // the grapple cable with its claw, and the lines of Ghost sight: thin for some day, thick for any moment now
-const cableM = crowd(new THREE.BoxGeometry(.03, .03, 1), ART.flat({ color: 0x3a2f35 }, { id: .8 }), 24), clawM = crowd(ART.parts.mod.claw, ART.toon(), 24);
+const cableM = crowd(new THREE.BoxGeometry(.05, .05, 1), ART.flat({ color: 0x3a2f35 }, { id: .8 }), 24), clawM = crowd(ART.parts.mod.claw, ART.toon(), 24);
 const pathM = crowd(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x38b6ff, opacity: .34, depthWrite: false, ...keepA }), 260); let paths = [], pathT = 0;
 // the extraction gate: a clockwork ring on the ground, and a pillar of gold light once it opens
 const gateM = new THREE.Group(), gateRing = lump(b => { b.add(new THREE.TorusGeometry(2.2, .12, 6, 40), 0xe8b04a, [0, .1, 0], [Math.PI / 2, 0, 0]); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; b.box(Math.cos(a) * 2.2, .16, Math.sin(a) * 2.2, .34, .3, .3, i % 3 ? 0x6a4436 : 0xffd27a, [0, -a, 0]); } });
