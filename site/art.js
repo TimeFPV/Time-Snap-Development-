@@ -354,13 +354,32 @@ function animate(mat, name, t, k, dt) { // k is a personal rhythm, so a crowd ne
 }
 
 const HIP = [.165, .84], L1 = .262, L2 = .4, ANKLE = .178;
+// Body attachments, each with a shape of its own: a launcher on a forearm, a thruster pack on the back, a visor in front of the screen
+const MODEL = {
+  launcher(b) { // sits on top of the forearm, pointing at the hand
+    const z = -.105; b.box(0, -.15, z + .035, .1, .2, .05, C.dark); b.add(soft(.05, .1, .042, 3, 12), 0xe0832f, [0, -.13, z]); b.add(new THREE.CylinderGeometry(.045, .045, .11, 14), C.gun, [0, -.07, z - .035], [0, 0, HALF]); for (const q of [-1, 1]) b.add(new THREE.CylinderGeometry(.052, .052, .012, 14), C.brass, [q * .058, -.07, z - .035], [0, 0, HALF]);
+    b.rod([0, -.2, z - .01], [0, -.3, z - .01], .026, C.gun); b.add(new THREE.TorusGeometry(.03, .009, 6, 14), C.brass, [0, -.285, z - .01], [HALF, 0, 0]); for (let i = 0; i < 3; i++) { const a = i * 2.094 + HALF, x = Math.cos(a), y = Math.sin(a); b.rod([0, -.3, z - .01], [x * .045, -.335, z - .01 + y * .045], .009, C.brass); b.rod([x * .045, -.335, z - .01 + y * .045], [x * .022, -.375, z - .01 + y * .022], .008, C.brass); }
+  },
+  claw(b) { b.rod([0, 0, .12], [0, 0, 0], .025, C.gun); for (let i = 0; i < 3; i++) { const a = i * 2.094 + HALF, x = Math.cos(a), y = Math.sin(a); b.rod([0, 0, .02], [x * .09, y * .09, -.05], .018, C.brass); b.rod([x * .09, y * .09, -.05], [x * .05, y * .05, -.14], .015, C.brass); } },
+  pack(b) { // wide and flat, with two thrusters lying on their side, so nobody takes it for the jetpack
+    b.add(soft(.15, .1, .05, 4, 14), C.dark, [0, 1.08, .215]); b.box(0, 1.08, .262, .1, .11, .02, C.gun); for (let i = 0; i < 3; i++) b.add(new THREE.ConeGeometry(.022, .03, 3), 0xffb52e, [-.032 + i * .032, 1.08, .276], [HALF, HALF, 0]);
+    for (const q of [-1, 1]) { b.add(new THREE.CylinderGeometry(.05, .05, .13, 14), 0xe0832f, [q * .19, 1.08, .225], [HALF, 0, 0]); b.add(new THREE.CylinderGeometry(.064, .042, .07, 14), C.gun, [q * .19, 1.08, .315], [HALF, 0, 0]); b.add(new THREE.CylinderGeometry(.045, .045, .01, 14), 0xffd36a, [q * .19, 1.08, .348], [HALF, 0, 0]); b.add(new THREE.TorusGeometry(.053, .009, 6, 16), C.brass, [q * .19, 1.08, .17]); }
+  },
+  visor(h) { // follows the screen of each head shape with its corners rounded off, and two thin arms reach back to the ears
+    const from = h.screen.attributes.position, g = h.screen.clone(), P = g.attributes.position, get = (c, r, k) => from.array[(r * 13 + c) * 3 + k], lie = (c, r, k) => { const a = Math.min(11, Math.floor(c)), b = Math.min(7, Math.floor(r)), x = c - a, y = r - b; return (get(a, b, k) * (1 - x) + get(a + 1, b, k) * x) * (1 - y) + (get(a, b + 1, k) * (1 - x) + get(a + 1, b + 1, k) * x) * y; }, mid = lie(6, 4, 1);
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 13; c++) { const u = c / 6 - 1, v = r / 4 - 1, x = (u * Math.sqrt(1 - .4 * v * v) + 1) * 6, y = (v * Math.sqrt(1 - .4 * u * u) + 1) * 4; P.setXYZ(r * 13 + c, lie(x, y, 0) * 1.07, mid + (lie(x, y, 1) - mid) * 1.08, lie(x, y, 2) - .03); } g.computeVertexNormals();
+    const pts = [], at = i => [P.getX(i), P.getY(i), P.getZ(i)], b = new Bag(); for (let i = 0; i < 12; i++) pts.push(i); for (let j = 0; j < 8; j++) pts.push(j * 13 + 12); for (let i = 12; i > 0; i--) pts.push(104 + i); for (let j = 8; j > 0; j--) pts.push(j * 13); pts.forEach((p, k) => b.rod(at(p), at(pts[(k + 1) % pts.length]), .01, C.gun));
+    h.ears.computeBoundingBox(); const w = Math.min(.42, h.ears.boundingBox.max.x + .005); for (const i of [52, 64]) { const p = at(i), q = Math.sign(p[0]), turn = [q * (w - .03), p[1], p[2] * .45]; b.rod(p, turn, .009, C.gun); b.rod(turn, [q * w, .22, .02], .009, C.gun); b.add(new THREE.CylinderGeometry(.045, .045, .024, 14), C.brass, [q * w, .22, .02], [0, 0, HALF]); b.add(new THREE.CylinderGeometry(.026, .026, .03, 12), C.trim, [q * w, .22, .02], [0, 0, HALF]); }
+    return { lens: g, frame: b.geo() };
+  }
+};
 const far = new Map(); // every robot part, and the simpler one used in the distance
-let G, bodyMat, gunMat, screenGeo, handGeo, bladeMat, haloMat;
+let G, lensMat, bodyMat, gunMat, screenGeo, handGeo, bladeMat, haloMat;
 function prep(phone) {
   const n = phone ? 11 : 14, p = robotParts(n), q = robotParts(8); G = { gun: {}, mag: {}, spin: null, topper: {} }; far.clear(); for (const k in p) { G[k] = p[k].geo(); far.set(G[k], q[k].geo()); } bodyMat = toon(); gunMat = bodyMat;
   for (const k in WEAPONS.HOLD) { let b = new Bag(); WEAPONS.build(b, k, [0, 0, 0]); G.gun[k] = b.geo(); b = new Bag(); WEAPONS.build(b, k, [0, 0, 0], 'mag'); G.mag[k] = b.p.length ? b.geo() : null; } { const b = new Bag(); WEAPONS.build(b, 'minigun', [0, 0, 0], 'spin'); G.spin = b.geo(); }
   G.pick = {}; for (const k in G.gun) { const b = new Bag(); WEAPONS.build(b, k, [0, 0, 0]); WEAPONS.build(b, k, [0, 0, 0], 'mag'); if (k === 'minigun') b.add(G.spin, 0xffffff, [0, .05, -.26]); G.pick[k] = b.geo(); }
-  G.bigfoot = G.boot.clone();
+  G.bigfoot = G.boot.clone(); G.mod = {}; for (const k of ['launcher', 'claw', 'pack']) { const b = new Bag(); MODEL[k](b); G.mod[k] = b.geo(); } lensMat = add({ color: 0xff9ec4, opacity: .2, side: THREE.DoubleSide });
   for (const k in TOPPER) { const b = new Bag(); TOPPER[k](b); G.topper[k] = b.geo(); } const bl = w => { const b = new Bag(); WEAPONS.blade(b, w); return b.geo(); }; G.blade = bl(1); G.halo = bl(3.4); bladeMat = flat({ color: 0xffa6d6 }, { id: .99 }); haloMat = add({ color: 0xff2f92, opacity: .75, side: THREE.DoubleSide });
   screenGeo = new THREE.PlaneGeometry(1, 1, 12, 8); const S = screenGeo.attributes.position; // sits on the curve of the head
   for (let i = 0; i < S.count; i++) { const x = S.getX(i) * -.445, y = S.getY(i) * .345; S.setXYZ(i, x, .235 + y, -.275 * Math.pow(Math.max(.05, 1 - Math.abs(x / .32) ** 3.7 - Math.abs((y - .015) / .245) ** 3.7), 1 / 3.7) - .006); }
@@ -373,9 +392,11 @@ const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3
 class Arms {
   constructor(parent, mat, own) {
     const m = (geo, p, mt = mat) => { const o = new THREE.Mesh(geo, mt); o.castShadow = !own; p.add(o); return o; }; this.own = own; this.parent = parent; this.aim = new THREE.Group(); parent.add(this.aim); this.gun = m(G.gun.rifle, this.aim, gunMat); this.mag = m(G.mag.rifle, this.aim, gunMat); this.spin = m(G.spin, this.aim, gunMat); this.spin.visible = false;
-    this.blade = m(G.blade, this.gun, bladeMat); this.blade.castShadow = false; const h = m(G.halo, this.blade, haloMat); h.renderOrder = 6; h.castShadow = false; this.blade.visible = false; this.hand = [m(G.handR, this.aim), m(G.handL, this.aim)]; this.up = [m(G.upper, parent), m(G.upper, parent)]; this.fore = [m(G.fore, parent), m(G.fore, parent)]; this.kind = ''; this.turn = 0; this.root = own ? [[.23, -.34, .16], [-.25, -.36, .12]] : [SHOULDER, [-SHOULDER[0], SHOULDER[1], SHOULDER[2]]]; this.set('rifle');
+    this.blade = m(G.blade, this.gun, bladeMat); this.blade.castShadow = false; const h = m(G.halo, this.blade, haloMat); h.renderOrder = 6; h.castShadow = false; this.blade.visible = false; this.hand = [m(G.handR, this.aim), m(G.handL, this.aim)]; this.up = [m(G.upper, parent), m(G.upper, parent)]; this.fore = [m(G.fore, parent), m(G.fore, parent)]; this.rig = this.fore.map(f => { const o = m(G.mod.launcher, f, gunMat); o.visible = false; if (own) { o.scale.setScalar(.62); o.position.set(0, -.13, -.012); } return o; }); this.kind = ''; this.turn = 0; this.root = own ? [[.23, -.34, .16], [-.25, -.36, .12]] : [SHOULDER, [-SHOULDER[0], SHOULDER[1], SHOULDER[2]]]; this.set('rifle');
   }
   set(kind) { if (this.kind === kind) return; this.kind = kind; this.h = WEAPONS.HOLD[kind]; this.gun.geometry = G.gun[kind]; if (G.mag[kind]) this.mag.geometry = G.mag[kind]; this.blade.visible = kind === 'knife'; this.spin.visible = kind === 'minigun'; }
+  mount(on, left) { this.rig[0].visible = on && !left; this.rig[1].visible = on && left; }
+  tip(left, v) { const f = this.fore[left ? 1 : 0]; f.updateWorldMatrix(true, false); return v.set(0, -.36, -.115).applyMatrix4(f.matrixWorld); } // where the cable comes out
   wear(right, left) { [right, left].forEach((k, i) => { const a = G.arms[k] || G.arms.classic; this.up[i].geometry = a.upper; this.fore[i].geometry = a.fore; }); }
   // load: 0 to 1 through a reload, or -1. Returns true at the moment the old magazine should drop
   update(o) {
@@ -397,11 +418,14 @@ class Body {
   constructor(scene) {
     this.g = new THREE.Group(); this.mat = coat(); this.face = faceMat(); const m = (geo, p, y = 0, x = 0, mat = this.mat) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, 0); o.castShadow = mat !== this.face; p.add(o); return o; }, grp = (p, y) => { const o = new THREE.Group(); o.position.y = y; p.add(o); return o; };
     this.hips = grp(this.g, HIP[1]); this.spine = grp(this.g, HIP[1]); this.top = grp(this.spine, -HIP[1]); this.torso = m(G.torso, this.top); this.badge = m(G.badge, this.top); this.head = m(G.head, this.top, 1.36); this.screen = m(screenGeo, this.head, 0, 0, this.face); this.ears = m(G.heads.classic.ears, this.head); this.antenna = m(G.heads.classic.antenna.left, this.head); this.tips = [0, 1].map(() => m(G.topper.ball, this.head));
-    this.jet = m(G.jet, this.top, 0, 0, bodyMat); this.jet.visible = false; this.arms = new Arms(this.top, this.mat); this.arms.aim.position.y = 1.3; this.arms.aim.rotation.order = 'YXZ'; // look up or down around the robot's own shoulders, so the barrel never swings sideways
+    this.jet = m(G.jet, this.top, 0, 0, bodyMat); this.jet.visible = false; this.pack = m(G.mod.pack, this.top, 0, 0, bodyMat); this.visor = m(G.mod.pack, this.head, 0, 0, bodyMat); this.lens = m(screenGeo, this.head, 0, 0, lensMat); this.lens.castShadow = false; this.lens.renderOrder = 6; this.pack.visible = this.visor.visible = this.lens.visible = false; this.arms = new Arms(this.top, this.mat); this.arms.aim.position.y = 1.3; this.arms.aim.rotation.order = 'YXZ'; // look up or down around the robot's own shoulders, so the barrel never swings sideways
     this.legs = [-1, 1].map(s => { const t = m(G.thigh, this.hips, 0, s * HIP[0]); t.rotation.order = 'ZXY'; t.knee = m(G.shin, t, -L1); t.boot = m(G.boot, t.knee, -L2); t.spring = m(G.spring, t.boot, 0, 0, bodyMat); t.spring.visible = false; return t; });
     this.hands = handGeo.map(g => { const h = m(g, this.top, 1.12, 0, bodyMat); h.position.z = -.216; return h; }); Object.assign(this, { tick: Math.random() * 9, walk: Math.random() * 6, roll: 0, lean: 0, hy: 0, sl: 0, rn: 0, sq: 0, tuck: 0, k: 0, vf: 0, spin: 0, beat: Math.random() * 3, twist: 0, ld: 0 }); this.dress(SUITLESS); this.look('neutral'); scene.add(this.g);
   }
   look(name) { this.now = name; }
+  fit(mod, jet) { // put on a body attachment. The jetpack power-up sits in the same place as the dash pack, so that one hides while it lasts
+    this.pack.visible = mod === 'dash' && !jet; this.arms.mount(mod === 'grapple', this.wear.hookArm !== 'right'); const on = this.visor.visible = this.lens.visible = mod === 'ghost'; if (on) { const v = this.shape.visor ||= MODEL.visor(this.shape); this.visor.geometry = v.frame; this.lens.geometry = v.lens; }
+  }
   dress(o) { const p = this.mat.paint; this.wear = o; p.uS.value.set(o.suit); p.uA.value.set(o.accent ?? o.suit); p.uK.value = Math.max(0, PATTERNS.indexOf(o.pattern)); this.badge.visible = this.ears.visible = o.accent !== null && o.accent !== undefined; this.face.uniforms.tint.value.set(o.eye ?? 0xffae1c); this.kind = ANTENNA[o.antenna] ? o.antenna : 'left'; const T = this.trunk = G.chests[o.chest] || G.chests.classic, H = this.shape = G.heads[o.head] || G.heads.classic; this.arms.wear(o.armR, o.armL); [o.legL, o.legR].forEach((k, i) => { const l = this.legs[i], a = G.legs[k] || G.legs.classic; l.geometry = a.thigh; l.knee.geometry = a.shin; l.boot.geometry = a.boot; }); this.torso.geometry = T.geo; this.badge.geometry = T.badge; this.head.geometry = H.geo; this.screen.geometry = H.screen; this.ears.geometry = H.ears; this.antenna.geometry = H.antenna[this.kind]; this.tips.forEach((t, i) => { const rod = H.rods[this.kind][i]; t.visible = !!rod; if (rod) t.position.set(...rod[rod.length - 1]); t.geometry = G.topper[i ? o.topper2 : o.topper] || G.topper.ball; }); }
   xray(on, mat) { // a glowing twin of every big part, drawn only where something is in front of it
     if (!on && !this.twins) return; if (!this.twins) this.twins = [this.torso, this.head, this.antenna, this.arms.gun, ...this.arms.up, ...this.arms.fore, ...this.legs.flatMap(l => [l, l.knee, l.boot])].map(m => { const t = new THREE.Mesh(m.geometry, mat); t.renderOrder = 9; m.add(t); return t; }); for (const t of this.twins) { t.visible = on; if (on) t.geometry = t.parent.geometry; }
@@ -409,7 +433,7 @@ class Body {
   hold(gun) { if (this.arms.kind === gun) return; this.arms.set(gun); this.swap = 1; }
   pose(r, dt, rewinding, real = dt) {
     this.g.position.set(r.x, r.y, r.z); this.g.rotation.y = r.yaw; if (r.gun) this.hold(r.gun); if (r.slow) dt *= .4; this.tick += dt; animate(this.face, this.now, this.tick, this.beat, real);
-    const pow = r.pow?.id; this.jet.visible = pow === 'jet'; for (const l of this.legs) { l.spring.visible = pow === 'boots'; } this.mat.paint.uS.value.set(pow === 'shell' ? 0xffc74a : this.wear.suit);
+    const pow = r.pow?.id; this.jet.visible = pow === 'jet'; this.fit(r.mod ?? r.of?.mod, pow === 'jet'); for (const l of this.legs) { l.spring.visible = pow === 'boots'; } this.mat.paint.uS.value.set(pow === 'shell' ? 0xffc74a : this.wear.suit);
     const c = Math.cos(r.yaw), s = Math.sin(r.yaw), f = -s * r.vx - c * r.vz, sd = c * r.vx - s * r.vz, v = Math.hypot(f, sd), cr = r.cr || 0, sliding = r.slideT > 0, lad = !!r.onLadder;
     this.k = ease(this.k, Math.min(1, v / 3.2), dt * 12); this.sl = ease(this.sl, sliding ? 1 : 0, dt * 13); this.rn = ease(this.rn, r.run && !sliding ? 1 : 0, dt * 8); this.tuck = ease(this.tuck, r.ground || lad ? 0 : 1, dt * 11); this.ld = ease(this.ld, lad ? 1 : 0, dt * 10); if (r.land) { this.sq = r.land; r.land = 0; } this.sq = ease(this.sq, 0, dt * 7);
     // hips turn toward where the feet are going, while the chest keeps facing the target
@@ -649,5 +673,5 @@ function page(gl, phone) {
       gl.setRenderTarget(rt); gl.clear(); gl.render(scene, camera); gl.setRenderTarget(null); gl.autoClear = false; gl.render(sc, cam);
       u.k.value = was[0]; u.rush.value = was[1]; K.set(was[2]); u.solo.value = 0; camera.layers.mask = was[3]; scene.background = was[4]; gl.autoClear = was[5]; gl.shadowMap.autoUpdate = was[6]; gl.setClearAlpha(was[7]); flash.intensity = was[8]; GLASS.hitK.value = was[9]; body.traverse(o => o.layers.disable(2)); } };
 }
-return { LOOK, GLASS, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), ANTENNAS: Object.keys(ANTENNA), HEADS: Object.keys(HEADS), CHESTS: Object.keys(CHESTS), ARMS: Object.keys(ARMS), LEGS: Object.keys(LEGS), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
+return { LOOK, GLASS, far, Bag, soft, toon, flat, add, ink, C, K, prep, Body, ghostGeo, city, sky, page, SUN, FACE, HOLD: WEAPONS.HOLD, MODEL, faceMat, animate, Arms, coat, SUITLESS, PATTERNS, TOPPERS: Object.keys(TOPPER), ANTENNAS: Object.keys(ANTENNA), HEADS: Object.keys(HEADS), CHESTS: Object.keys(CHESTS), ARMS: Object.keys(ARMS), LEGS: Object.keys(LEGS), get parts() { return G; }, get bodyMat() { return bodyMat; }, get screenGeo() { return screenGeo; } };
 })();
