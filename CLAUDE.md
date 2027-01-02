@@ -57,7 +57,7 @@ Faces: PARTS in art.js says where each yellow shape sits. After changing site/fa
 Things you can see but that aren't plain boxes (awnings, peaked roofs, cloth shades, lamp posts, trunks) get their solid shape in fill() in map.js. Anything new that looks like you could stand on it needs one too.
 The whole city is city() in map.js. bring() moves each zone in as it is, so a change to a zone changes the city too: run check.js after it. Keep the order of solids in the five zones as it is unless VERSION in net.js changes, because online play names walls by their place in that list. `big` on a zone turns on what a large map needs: more pickups, robots that start nearer, a sun shadow that follows the camera, drawing in `tiles`. SOLO in game.js lists the places friends can't pick in the room; online, the city is for battle royale only.
 Battle royale (mode `royale`) only runs in the city, alone with bots or online with friends. `areas` in city() names what the storm takes one at a time, and the storm numbers in T set its timing. Only old bullets stop at the storm's edge; new ones and robots pass. Teammates' ghosts hurt you in this mode only. The last four matches are kept in the browser under `timesnap-past`.
-Crates are `sim.crates`, only in battle royale; what they hold is LOOT and RARE in sim.js, and only the host rolls it, when a crate opens. `belt(r)` is what the number keys pick: main, main2, side, knife in battle royale, and no main2 elsewhere. `r.main` can be '' (nothing unlocked, or nothing found yet). wants() says what a player can pick up, fancies() what a bot would.
+Crates are `sim.crates`, only in battle royale; what they hold is LOOT and RARE in sim.js, and only the host rolls it, when a crate opens. `belt(r)` is what the number keys pick: main, main2, side, knife in battle royale, and no main2 elsewhere. `r.main` can be '' (nothing unlocked, or nothing found yet). wants() says what a player can pick up, fancies() what a bot would. What comes out of a crate carries `box`: it never despawns, and bots take only a first gun and a first health kit from it. They open crates until they have a gun, plus one more at most if they have no kit (`botCrates` in T), so players find loot.
 Unlocks live in game.js: `have`, saved under `timesnap-unlocks`. kit() is the loadout you may really use, so never read set.main for a match. bank() hands out what you keep, once a match.
 ray() and trace() in sim.js walk over a grid of squares. Every solid has to be in the zone before done() runs, or bullets miss it.
 
@@ -66,7 +66,7 @@ TIPS in sim.js says where each barrel ends. It has to match the model in weapons
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
     node tools/stamp.js                    # not a test: writes the file marks, always before publishing
-    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome or the storm. Add a zone's name to check only that one
+    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome or the storm, crate loot stays and bots aren't greedy. Add a zone's name to check only that one
     node checknet.js                       # online matches over a pretend bad connection: everybody must see the same match
     pip install playwright opencv-python && playwright install chromium
     python3 shot.py title menu             # pictures, saved as s_*.png
