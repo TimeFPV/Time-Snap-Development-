@@ -1,5 +1,5 @@
 // Quick checks of the rules, no browser needed: node check.js, or node check.js city for one place
-// 1. Nobody ends up stuck inside something solid. 2. Nothing from the past leaves a snap dome. 3. Nothing from the past leaves the storm of battle royale, and every match ends. 4. Things out of crates stay until somebody takes them, and bots leave crates they don't need.
+// 1. Nobody ends up stuck inside something solid. 2. Nothing from the past leaves a snap dome. 3. Nothing from the past leaves the storm of battle royale, and every match ends. 4. Things out of crates stay until somebody takes them, and bots leave crates they don't need. 5. Gun attachments do what they say.
 const S = require('./site/sim.js'), R = (a, b) => a + Math.random() * (b - a), zones = process.argv[2] ? process.argv[2].split(',') : ['neon', 'garage', 'mall', 'rust', 'plaza', 'city']; let fail = 0;
 for (const zone of zones) {
   const s = new S.Sim({ zone, tune: { mode: 'ffa' } }), m = s.robots[0], I = s.input; s.robots.forEach((r, i) => { if (i) { r.alive = false; r.deadT = 1e9; } }); let steps = 0, inside = 0, stuck = 0, hooks = 0, hooked = false, from = 0, top = 0;
@@ -30,5 +30,16 @@ if (zones.includes('city')) { // 3. Battle royale: old shots stay inside the sto
   if (loose || bad || !seen) fail++; console.log('storm:', loose ? `${loose} OLD SHOTS GOT OUT` : bad ? 'A MATCH NEVER ENDED' : 'ok', `(${seen} positions checked, ${later} robots lost to ghosts of earlier matches)`);
   if (lost || greedy || !boxes) fail++; console.log('crates:', lost ? `${lost} THINGS VANISHED` : greedy ? `BOTS TOOK TOO MUCH ${greedy} times` : boxes ? 'ok' : 'NOTHING CAME OUT', `(${boxes} things came out, ${boxes - emptied} still there at the end)`);
 }
-try { require('child_process').execFileSync(process.execPath, [`${__dirname}/tools/stamp.js`, 'check'], { stdio: 'inherit' }); } catch (e) { fail++; } // 5. every file is asked for by its newest mark
+{ // 5. Gun attachments: each does its job on every gun it fits, stays off the others, goes with the gun, and bots hear shots but hardly a quiet barrel
+  const s = new S.Sim({ zone: zones[0], count: 2, tune: { mode: 'ffa' } }), m = s.robots[0], o = s.robots[1], n = S.nodes.filter(q => q.ok && q.y < .1).sort((a, b) => b.open - a.open)[0]; let bad = [], tries = 0; const put = (r, x, z, g, fit) => { Object.assign(r, { x, y: n.y, z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, cool: 0, reloadT: 0, cr: 0, yaw: 0, pitch: 0, main: S.SIDES.includes(g) ? 'rifle' : g, side: S.SIDES.includes(g) ? g : 'pistol', gun: g, fit: fit ? { [g]: fit } : {} }); r.mag[g] = S.tuned(g, fit).mag; };
+  for (const g of [...S.MAINS, ...S.SIDES]) for (const k of S.ADDKEYS) {
+    tries++; o.alive = false; o.deadT = 1e9; put(m, n.x, n.z, g, 0); const G = S.GUNS[g], free = Math.hypot(...['x', 'y', 'z'].map(q => s.muzzle(m)[q] - m[q])), p = { add: k, x: m.x, y: m.y, z: m.z, wait: 0, loose: 1 }, tell = t => bad.push(`${g} ${k}: ${t}`); s.take(m, p); const on = S.parts(m.fit[g]).includes(k), H = s.gunOf(m);
+    if (on !== S.suits(g, k)) tell('wrong fit'); if (!on) { if (p.gone || p.add !== k) tell('did not stay on the ground'); continue; } if (!p.gone) tell('still on the ground');
+    if (k === 'long' && Math.abs(H.far / G.far - 1.25) > 1e-9) tell('range'); if (k === 'big' && !(H.mag >= G.mag * 1.45)) tell('bullets'); if (k === 'scope' && !(H.zoom < G.zoom * .6)) tell('zoom'); if (k === 'grip' && !(H.kick < G.kick && H.hip < G.hip)) tell('kick'); if (k === 'chip' && (H.old !== G.old * 1.25 || H.hurt !== G.hurt)) tell('damage'); if (S.ADDONS[k].at === 0 && !(s.muzzle(m).poke || Math.hypot(...['x', 'y', 'z'].map(q => s.muzzle(m)[q] - m[q])) > free + .05)) tell('bullets do not start at the new tip');
+    s.shots.length = 0; s.fire(m, 0, 0, -1); if (s.shots[0]?.fit !== m.fit[g] || s.shots[0].far !== H.far) tell('the bullet forgot it'); const box = { gun: g === 'smg' ? 'rifle' : 'smg', x: m.x, y: m.y, z: m.z, wait: 0, loose: 1 }; if (S.MAINS.includes(g)) { s.take(m, box); if (box.gun !== g || box.fit !== S.withPart(0, k) || m.fit[g]) tell('did not go with the gun'); }
+  }
+  const hears = (g, fit, d) => { put(m, n.x, n.z, g, fit); put(o, n.x, n.z + d, 'rifle', 0); Object.assign(o.ai, { target: null, flee: false, dodge: 0, earT: 0, look: undefined }); s.fire(m, 0, 0, -1); return o.ai.look !== undefined; }, hush = S.withPart(0, 'quiet');
+  if (!hears('rifle', 0, 29) || hears('rifle', 0, 31) || !hears('rifle', hush, 7) || hears('rifle', hush, 9) || hears('crossbow', 0, 9)) bad.push('bots hear wrong'); if (bad.length) fail++; console.log('gun attachments:', bad.length ? bad.slice(0, 8).join(', ') : `ok (${tries} pairs of gun and attachment)`);
+}
+try { require('child_process').execFileSync(process.execPath, [`${__dirname}/tools/stamp.js`, 'check'], { stdio: 'inherit' }); } catch (e) { fail++; } // 6. every file is asked for by its newest mark
 process.exit(fail ? 1 : 0);
