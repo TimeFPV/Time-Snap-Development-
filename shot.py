@@ -13,7 +13,7 @@ async def main():
         if 'three.min' in u: await route.fulfill(path='three.min.js',content_type='text/javascript')
         elif u.startswith('http://x/'): await route.fulfill(path='site/'+(u[9:].split('#')[0].split('?')[0] or 'index.html'))
         else: await route.abort()
-      await c.route('**/*',r); await c.add_init_script("localStorage.setItem('timesnap-unlocks',JSON.stringify(['rifle','smg','burst','shotgun','minigun','sniper','crossbow','bouncer','delay','rocket','launcher','revolver','slow','recall','echo','trigger','era']))"); await g.goto('http://x/'); await g.wait_for_function('window.snapTest&&snapTest.sim',timeout=90000); await g.evaluate('snapTest.stop()'); await g.wait_for_timeout(500); return g
+      await c.route('**/*',r); await c.add_init_script("localStorage.setItem('timesnap-unlocks',JSON.stringify(['rifle','smg','burst','shotgun','minigun','sniper','crossbow','bouncer','delay','rocket','launcher','revolver','slow','recall','echo','trigger','era','ghost','grapple','dash']))"); await g.goto('http://x/'); await g.wait_for_function('window.snapTest&&snapTest.sim',timeout=90000); await g.evaluate('snapTest.stop()'); await g.wait_for_timeout(500); return g
     async def snap(g,name,t=0,n=3,dt=.3):
       await g.evaluate("([t,n,dt])=>{for(let i=0;i<n;i++)snapTest.render(dt,t+i*dt)}",[t,n,dt]); await g.screenshot(path=name,timeout=120000)
     adv="(n)=>{for(let i=0;i<n;i++)snapTest.step(1/60)}"

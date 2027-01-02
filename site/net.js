@@ -5,8 +5,8 @@
 // Who decides what: your own computer moves your own robot and says which robots your new bullets hit, so aiming feels the same as alone.
 // The host decides everything else: bots, old bullets, blasts, walls, pickups, health, score and when time snaps.
 (function (root) {
-  const node = typeof module !== 'undefined', S = node ? require('./sim.js') : root.SNAP, { Sim, GUNS, GEAR, MAINS, SIDES, botName, wrap, trace, eye } = S, GUNK = Object.keys(GUNS);
-  const VERSION = '7.0', SEATS = 8, CITY = 24, FAR = 45, HZ = 1 / 20, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r3 = v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v;
+  const node = typeof module !== 'undefined', S = node ? require('./sim.js') : root.SNAP, { Sim, GUNS, GEAR, MODS, MAINS, SIDES, botName, wrap, trace, eye } = S, GUNK = Object.keys(GUNS);
+  const VERSION = '7.1', SEATS = 8, CITY = 24, FAR = 45, HZ = 1 / 20, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r3 = v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v;
 
   // ---------- what travels ----------
   // A pose is 16 small whole numbers a robot, 32 bytes, twenty times a second. Robots that are out are left away, and far ones go every other time
@@ -25,9 +25,9 @@
     return { t: a[0], by: a[1], gun, x: a[3], y: a[4], z: a[5], dx: a[6] / m, dy: a[7] / m, dz: a[8] / m, len: clamp(a[9], 0, g.far), far: g.far, poke: !!(a[10] & 1), seg: !!(a[10] & 2), bx: a[11], bz: a[12], fy: a[13], cr: a[14], bounce: Math.min(a[15], g.bounce || 0), arc: g.arc };
   }
   // events that everybody hears about, and the parts of them that matter. Robots travel as their number, walls as their place in the list
-  const ROBOT = ['who', 'by', 'first', 'winner'], WIRE = { hit: 'who by echo head', die: 'who by first echo tool knife boom head gun age dead dir ago place', boom: 'x y z r echo', break: 'b p y0 y1', crack: 'b', mend: 'b', crumble: 'b', burst: 'x y z r who', bubble: 'x y z', use: 'who gear n from to at h ep', nope: 'who', gear: 'who gear', armor: 'who', power: 'who power', powerOff: 'who power', gun: 'who gun', pack: 'who', kit: 'who n', crate: 'who c', armorBreak: 'who', back: 'who ep main side gear x y z', rewind: 'count reach since', end: 'side winner team', swing: 'who hit', reload: 'who gun', switch: 'who', jump: 'who boots', land: 'who hard', slide: 'who', climb: 'who', gone: 'who was', shot: 'who' };
+  const ROBOT = ['who', 'by', 'first', 'winner'], WIRE = { hit: 'who by echo head', die: 'who by first echo tool knife boom head gun age dead dir ago place', boom: 'x y z r echo', break: 'b p y0 y1', crack: 'b', mend: 'b', crumble: 'b', burst: 'x y z r who', bubble: 'x y z', use: 'who gear n from to at h ep', nope: 'who', gear: 'who gear', mod: 'who mod', hook: 'who x y z', unhook: 'who', dash: 'who x z', ghost: 'who', armor: 'who', power: 'who power', powerOff: 'who power', gun: 'who gun', pack: 'who', kit: 'who n', crate: 'who c', armorBreak: 'who', back: 'who ep main side gear mod x y z', rewind: 'count reach since', end: 'side winner team', swing: 'who hit', reload: 'who gun', switch: 'who', jump: 'who boots', land: 'who hard', slide: 'who', climb: 'who', gone: 'who was', shot: 'who' };
   for (const k in WIRE) WIRE[k] = WIRE[k].split(' ');
-  const MINE = ['swing', 'reload', 'switch', 'jump', 'land', 'slide', 'climb'], LOCAL = new Set([...MINE, 'shot', 'spark', 'echoShot', 'rim', 'ping', 'tink', 'burstGo', 'fade', 'snap', 'calm', 'rewind', 'burst', 'stormNext', 'stormStart', 'stormFull', 'stormIn']);
+  const MINE = ['swing', 'reload', 'switch', 'jump', 'land', 'slide', 'climb', 'hook', 'unhook', 'dash', 'ghost'], LOCAL = new Set([...MINE, 'nohook', 'shot', 'spark', 'echoShot', 'rim', 'ping', 'tink', 'burstGo', 'fade', 'snap', 'calm', 'rewind', 'burst', 'stormNext', 'stormStart', 'stormFull', 'stormIn']);
   const flat = v => Array.isArray(v) ? v.map(flat) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, flat(q)])) : v === Infinity ? 1e9 : r3(v);
   // Whoever fired in an earlier match has no robot here, so they travel as a number below -1: their place in the storm's list
   const SOMEBODY = { id: -1, name: 'Somebody', human: false, ago: 1, team: -1, alive: false, kills: 0, echoKills: 0, afterKills: 0 }, robotOut = r => !r ? -1 : r.old !== undefined ? -2 - r.old : r.id, robotIn = (sim, n) => n < -1 ? sim.storm?.olds[-2 - n] || SOMEBODY : sim.robots[n] || null;
@@ -48,11 +48,11 @@
   }
   const LADDER = { nx: 0, nz: 1 };
   function wearPose(r, p) { for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'cr', 'reloadT', 'spun', 'rung']) r[k] = p[k]; const f = p.f; r.ground = !!(f & F.ground); r.ads = !!(f & F.ads); r.run = !!(f & F.run); r.jet = !!(f & F.jet); r.onLadder = f & F.ladder ? LADDER : null; r.slideT = f & F.slide ? .4 : 0; if (GUNS[p.gun]) { r.gun = p.gun; } }
-  const act = (r, e) => { if (e.type === 'land') r.land = e.hard; else if (e.type === 'swing') { r.swing = 1; r.hand = -(r.hand || 1); } else if (e.type === 'shot') { r.kick = 1; r.cool = GUNS[r.gun].gap; } }; // small things the body shows
+  const act = (r, e) => { if (e.type === 'land') r.land = e.hard; else if (e.type === 'swing') { r.swing = 1; r.hand = -(r.hand || 1); } else if (e.type === 'shot') { r.kick = 1; r.cool = GUNS[r.gun].gap; } else if (e.type === 'hook') r.hook = { at: [e.x, e.y, e.z] }; else if (e.type === 'unhook') r.hook = null; else if (e.type === 'ghost') r.ghostT = MODS.ghost.time; }; // small things the body shows
 
-  const KIND = ['gear', 'gun', 'power', 'armor', 'kit'], itemsOut = l => l.map(p => { const k = KIND.find(q => p[q]); return [p.id, r3(p.x), r3(p.y), r3(p.z), KIND.indexOf(k), p[k], p.n || 0, p.wait > 0 ? 1 : 0, p.ttl ? Math.ceil(p.ttl) : 0, p.loose || 0]; });
+  const KIND = ['gear', 'gun', 'power', 'armor', 'kit', 'mod'], itemsOut = l => l.map(p => { const k = KIND.find(q => p[q]); return [p.id, r3(p.x), r3(p.y), r3(p.z), KIND.indexOf(k), p[k], p.n || 0, p.wait > 0 ? 1 : 0, p.ttl ? Math.ceil(p.ttl) : 0, p.loose || 0]; });
   const itemsIn = l => l.map(a => ({ id: a[0], x: a[1], y: a[2], z: a[3], [KIND[a[4]]]: a[5], n: a[6], wait: a[7] ? 1e9 : 0, ttl: a[8] || undefined, loose: a[9] }));
-  const rowOut = r => [r.kills, r.echoKills, r.afterKills, r.deaths, r.pow?.id || 0, r.gear?.id || 0, r.gear?.n || 0, r.main, r.side, r.human ? 1 : 0, r.human && !r.away ? '' : r.name, r.main2, r.kits];
+  const rowOut = r => [r.kills, r.echoKills, r.afterKills, r.deaths, r.pow?.id || 0, r.gear?.id || 0, r.gear?.n || 0, r.main, r.side, r.human ? 1 : 0, r.human && !r.away ? '' : r.name, r.main2, r.kits, r.mod];
 
   // ---------- the host's end of a match ----------
   class Host {
@@ -81,7 +81,7 @@
     hear(m, o) { // what a friend's computer says their robot did
       const s = this.sim, r = m.r, fresh = (r.ep || 0) === o.ep; if (s.over) return;
       if (o.kit) r.kit = kitIn(o.kit); if (s.robots[o.eye]) m.eye = s.robots[o.eye]; if (!r.alive || !fresh) return;
-      for (const e of Array.isArray(o.e) ? o.e : []) if (MINE.includes(e?.type)) { const q = { type: e.type, who: r, hard: clamp(+e.hard || 0, 0, 1), boots: !!e.boots, hit: !!e.hit, gun: GUNS[e.gun] ? e.gun : r.gun }; act(r, q); s.events.push(q); if (q.type === 'swing' && !q.hit) { const c = Math.cos(r.pitch), x = -Math.sin(r.yaw) * c, z = -Math.cos(r.yaw) * c, h = trace(r.x, r.y + eye(r) - .2, r.z, x, Math.sin(r.pitch), z, 1.7); if (h.box?.max) s.wallHurt(h.box, 45, { x: r.x + x * h.t, y: r.y + 1.2, z: r.z + z * h.t }, r.id); } }
+      for (const e of Array.isArray(o.e) ? o.e : []) if (MINE.includes(e?.type)) { const q = { type: e.type, who: r, hard: clamp(+e.hard || 0, 0, 1), boots: !!e.boots, hit: !!e.hit, gun: GUNS[e.gun] ? e.gun : r.gun, x: +e.x || 0, y: +e.y || 0, z: +e.z || 0 }; act(r, q); s.events.push(q); if (q.type === 'swing' && !q.hit) { const c = Math.cos(r.pitch), x = -Math.sin(r.yaw) * c, z = -Math.cos(r.yaw) * c, h = trace(r.x, r.y + eye(r) - .2, r.z, x, Math.sin(r.pitch), z, 1.7); if (h.box?.max) s.wallHurt(h.box, 45, { x: r.x + x * h.t, y: r.y + 1.2, z: r.z + z * h.t }, r.id); } }
       let say = true; for (const a of (Array.isArray(o.s) ? o.s : []).slice(0, 40)) { const q = shotIn(a); if (!q || q.seg) continue; q.by = r.id; q.t = s.time; s.shots.push(q); r.gun = q.gun; r.shotT = s.time; if (q.arc) s.lob(q); else s.live.push({ s: q, d: 0, len: q.len, claim: !GUNS[q.gun].boom }); if (say) { const e = { type: 'shot', who: r, s: q }; act(r, e); s.events.push(e); say = !GUNS[q.gun].pellets; } }
       for (const c of (Array.isArray(o.c) ? o.c : []).slice(0, 40)) { const [id, k, head, back, age, dx, dz] = c, v = s.robots[id], gun = GUNK[k], g = GUNS[gun]; if (!v?.alive || !g || g.boom || !(v === r ? g.bounce : s.foes(r, v))) continue; s.hurt(v, g.hurt * (g.melee ? back ? 2.6 : 1 : s.T.liveK * (head ? 1.45 : 1)), { by: r.id, t: s.time - clamp(+age || 0, 0, 5), gun, dx: +dx || 0, dz: +dz || 0 }, false, null, !!(head || back), g.melee ? 'knife' : undefined); }
       if (o.a) { const p = s.items.find(q => q.id === o.a); if (p && !(p.wait > 0) && s.wants(r, p) && Math.hypot(p.x - r.x, p.z - r.z) < 4 && Math.abs(p.y - r.y) < 2.5) s.take(r, p); }
@@ -89,10 +89,10 @@
       if (Array.isArray(o.q) && o.q.length === 3 && o.q.every(Number.isFinite)) { const l = Math.hypot(...o.q) || 1, ep = r.ep; s.useGear(r, ...o.q.map(v => v / l)); if (r.ep !== ep) m.track.clear(); }
     }
     leave(m) { // a bot climbs in where a friend left
-      this.mates = this.mates.filter(q => q !== m); const s = this.sim, r = m.r; if (!r.human) return; s.events.push({ type: 'gone', who: r, was: r.name }); r.human = r.away = false; r.name = botName(r.id); r.ads = false; r.onLadder = null; r.slideT = 0; Object.assign(r.ai, { path: [], k: 0, target: null, think: 0, rest: 1, lx: r.x, lz: r.z }); if (!GUNS[r.gun]) r.gun = r.main || r.side;
+      this.mates = this.mates.filter(q => q !== m); const s = this.sim, r = m.r; if (!r.human) return; s.events.push({ type: 'gone', who: r, was: r.name }); r.human = r.away = false; r.name = botName(r.id); r.ads = false; r.onLadder = r.hook = null; r.slideT = 0; Object.assign(r.ai, { path: [], k: 0, target: null, think: 0, rest: 1, lx: r.x, lz: r.z }); if (!GUNS[r.gun]) r.gun = r.main || r.side;
     }
   }
-  const kitIn = k => ({ main: MAINS.includes(k?.main) ? k.main : '', side: SIDES.includes(k?.side) ? k.side : 'pistol', gear: Object.hasOwn(GEAR, k?.gear) ? k.gear : 'grenade' }); // no main weapon: nothing unlocked yet
+  const kitIn = k => ({ main: MAINS.includes(k?.main) ? k.main : '', side: SIDES.includes(k?.side) ? k.side : 'pistol', gear: Object.hasOwn(GEAR, k?.gear) ? k.gear : 'grenade', mod: Object.hasOwn(MODS, k?.mod) ? k.mod : '' }); // no main weapon: nothing unlocked yet
 
   // ---------- a friend's end of a match: the same rules, but nothing counts until the host says so ----------
   class Guest extends Sim {
@@ -100,14 +100,14 @@
       super({ ...o, gale: first.gale }); this.line = line; this.track = new Track(.1); this.say = { k: 'g' }; this.wait = 0; this.fromHost = false;
       this.robots.forEach((r, i) => { const [x, y, z, yaw, gun] = first.robots[i]; Object.assign(r, { x, y, z, px: x, py: y, pz: z, yaw, gun, alive: true }); this.row(r, first.rows[i]); }); this.items = itemsIn(first.items); this.packs = first.packs.map(p => ({ x: p[0], y: p[1], z: p[2], wait: 0 })); this.crates = (first.crates || []).map(c => ({ x: c[0], y: c[1], z: c[2], yaw: c[3], crate: 1, open: false })); this.next = first.next;
     }
-    row(r, a, t) { [r.kills, r.echoKills, r.afterKills, r.deaths] = a; const pow = a[4]; r.pow = pow ? { id: pow, t: t || S.POWER[pow].time, of: S.POWER[pow].time } : null; r.gear = a[5] ? { id: a[5], n: a[6] } : null; r.main = a[7]; r.side = a[8]; r.main2 = a[11] || ''; r.kits = a[12] || 0; if (r !== this.me) { r.human = !!a[9]; r.name = a[10]; } }
+    row(r, a, t) { [r.kills, r.echoKills, r.afterKills, r.deaths] = a; const pow = a[4]; r.pow = pow ? { id: pow, t: t || S.POWER[pow].time, of: S.POWER[pow].time } : null; r.gear = a[5] ? { id: a[5], n: a[6] } : null; r.main = a[7]; r.side = a[8]; r.main2 = a[11] || ''; r.kits = a[12] || 0; r.mod = a[13] || ''; if (r !== this.me) { r.human = !!a[9]; r.name = a[10]; } }
     tell(k, v) { (this.say[k] ||= []).push(v); }
 
     step(dt) {
       this.track.tick(dt); this.time += dt; if (this.track.now !== null) { const d = this.track.now - this.time; this.time += Math.abs(d) > .5 ? d : d * .05; }
       const me = this.me; this.robots.forEach((r, i) => {
         if (!r.alive) { r.deadT = Math.max(.05, (r.deadT || 0) - dt); return; } if (r.pow) r.pow.t = Math.max(r.pow.t, dt + .01);
-        if (r === me) { const d = this.upkeep(r, dt); this.drive(r, d); return; } r.slow = this.slowAt(r.x, r.y + .9, r.z); r.cool -= dt; r.swing = Math.max(0, r.swing - dt * 3.2); if (r.pow) r.pow.t -= dt; const p = this.track.at(i); if (p && p.f & F.alive) { wearPose(r, p); r.hp = p.hp; r.armor = p.armor; } });
+        if (r === me) { const d = this.upkeep(r, dt); this.drive(r, d); return; } r.slow = this.slowAt(r.x, r.y + .9, r.z); r.cool -= dt; r.swing = Math.max(0, r.swing - dt * 3.2); r.ghostT = Math.max(0, r.ghostT - dt); if (r.pow) r.pow.t -= dt; const p = this.track.at(i); if (p && p.f & F.alive) { wearPose(r, p); r.hp = p.hp; r.armor = p.armor; } });
       if (this.storm) this.weather(dt); const n = this.shots.length; this.fly(dt); this.shots.length = n; this.tools(dt); this.bubbles = this.bubbles.filter(b => b.real); if (this.phase === 'run') this.next = Math.max(this.next, dt + .001); this.clock(dt); this.pickups(dt);
       this.events = this.events.filter(e => { if (e.real) return true; if (e.who === me && MINE.includes(e.type)) { const o = eventOut(this, e); delete o.who; this.tell('e', o); } return LOCAL.has(e.type); });
       if (Object.keys(this.say).length > 1) { this.say.ep = me.ep || 0; this.line.send(JSON.stringify(this.say)); this.say = { k: 'g' }; } if ((this.wait -= dt) <= 0) { this.wait = Math.max(0, this.wait + 1 / 30); if (me.alive) this.line.pose(poses([me], this.time, me.ep || 0, 0, 0)); }
@@ -141,9 +141,9 @@
         case 'rewind': this.reach = e.reach >= 1e9 ? Infinity : e.reach; this.rewind(e.since); return;
         case 'burst': this.fromHost = true; this.localSnap(e.x, e.y, e.z, e.r, r); this.fromHost = false; return;
         case 'bubble': this.bubbles.push({ x: e.x, y: e.y + 1, z: e.z, r: 5, t: 7, real: true }); break;
-        case 'die': r.alive = false; r.hp = 0; r.deadT = this.T.respawn; r.diedAt = this.time; r.death = e; if (e.place) for (const q of this.robots) if (q === r || (r.team >= 0 && q.team === r.team)) q.place = e.place; break;
-        case 'back': Object.assign(r, { x: e.x, y: e.y, z: e.z, px: e.x, py: e.y, pz: e.z }); this.fresh(r, e.main, e.side, e.gear); r.ep = e.ep; break;
-        case 'use': if (e.at) this.toss(e.gear, r, e.at); else if (e.h) this.decoy(r, e.h); else if (e.to && r === me) { [me.x, me.y, me.z] = e.to; [me.px, me.py, me.pz] = e.to; me.vx = me.vy = me.vz = 0; me.slideT = 0; me.ep = e.ep; } break;
+        case 'die': r.alive = false; r.hook = r.dash = null; r.hp = 0; r.deadT = this.T.respawn; r.diedAt = this.time; r.death = e; if (e.place) for (const q of this.robots) if (q === r || (r.team >= 0 && q.team === r.team)) q.place = e.place; break;
+        case 'back': Object.assign(r, { x: e.x, y: e.y, z: e.z, px: e.x, py: e.y, pz: e.z }); this.fresh(r, e.main, e.side, e.gear, e.mod || ''); r.ep = e.ep; break;
+        case 'use': if (e.at) this.toss(e.gear, r, e.at); else if (e.h) this.decoy(r, e.h); else if (e.to && r === me) { this.letGo(me); [me.x, me.y, me.z] = e.to; [me.px, me.py, me.pz] = e.to; me.vx = me.vy = me.vz = 0; me.slideT = 0; me.ep = e.ep; } break;
         case 'crate': if (this.crates[e.c]) this.crates[e.c].open = true; break;
         case 'gun': if (r === me) { me.gun = e.gun; me.slot = this.belt(me).indexOf(e.gun); me.mag[e.gun] = GUNS[e.gun].mag; me.reloadT = 0; me.cool = .35; me.swapT = 1; } else r.gun = e.gun; break;
         case 'hit': r.hurtT = this.time; break; case 'end': this.over = true; break;
