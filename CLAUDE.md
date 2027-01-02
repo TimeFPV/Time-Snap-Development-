@@ -16,6 +16,7 @@ This folder continues a project that started in a Claude chat. **Read HANDOFF.md
 - Every robot uses the same tall base body (art/robot): cream armor, black screen face, amber eyes, clock on the chest, five-digit hands. Color, pattern, eyes, expression, antennas (single left is the default, or center, twin, offset twin) and antenna tips can be customized.
 - Head, chest, arm and leg shells may be swapped for looks only. Height, joints, hit size, chest clock, screen face and hands stay the same, and no looks-only part changes how a robot plays.
 - Body attachments (Ghost sight, Grapple arm, Dash) are the one thing worn on the body that may change how a robot plays. One at a time, each with its own clear shape, used with X, and it recharges. They are found in crates and kept by the same rule as weapons.
+- Gun attachments may change how a gun works. A gun carries two at most, one on the barrel and one on the body, each with its own clear shape. They are found in crates, stay with the gun, and are kept by the same rule as weapons.
 - Armor is never drawn on the robot. Your own shows as the gray bar above your health.
 - Expressions are animated.
 - In team battle the whole robot is the team color. Any color, picked by each team's host, or random.
@@ -61,6 +62,8 @@ The whole city is city() in map.js. bring() moves each zone in as it is, so a ch
 Battle royale (mode `royale`) only runs in the city, alone with bots or online with friends. `areas` in city() names what the storm takes one at a time, and the storm numbers in T set its timing. Only old bullets stop at the storm's edge; new ones and robots pass. Teammates' ghosts hurt you in this mode only. The last four matches are kept in the browser under `timesnap-past`.
 Crates are `sim.crates`, only in battle royale; what they hold is LOOT and RARE in sim.js, and only the host rolls it, when a crate opens. `belt(r)` is what the number keys pick: main, main2, side, knife in battle royale, and no main2 elsewhere. `r.main` can be '' (nothing unlocked, or nothing found yet). wants() says what a player can pick up, fancies() what a bot would. What comes out of a crate carries `box`: it never despawns, and bots take only a first gun and a first health kit from it. They open crates until they have a gun, plus one more at most if they have no kit (`botCrates` in T), so players find loot.
 Body attachments are MODS in sim.js (times, reach, recharge), `r.mod` is the one worn and `r.modT` how long until it is ready. useMod() starts one, anchor() and reel() are the grapple, foresee() lists the old bullets Ghost sight shows, flex() is how bots use theirs (never the grapple). Each player's own computer moves its own robot, so dash and grapple run there. Their shapes are MODEL in art.js, put on by fit().
+Gun attachments are ADDONS in sim.js (what each does, which guns take it). What sits on a gun is one number, its fit: `r.fit[gun]`, and `fit` on things on the ground and on every shot, so an old bullet keeps its range and damage. parts() and withPart() read and change it, clean() drops what doesn't belong. Ask gunOf(r) or tuned(gun, fit) for a gun's numbers, never GUNS, wherever an attachment could matter. Their shapes are addon() and FIT in weapons.js, longer() in sim.js says how far a barrel moves the tip, and G.fitted() in art.js puts gun and attachments together. In the loadout they are `set.fit`, one fit for each gun.
+Bots hear shots: noise() in sim.js, botEar and botEarQuiet in T.
 The slow bubble shrinks over its last seconds (slowTime, slowFull and slowSize in T, swell() in sim.js) and sinks to the floor as it does; caught() slows a robot when any part of it is inside.
 `PAD.on` means the controller was touched last, so the screen names its buttons (keyFor()). A new control needs a key, a controller button and a line in both lists on the Controls tab.
 Unlocks live in game.js: `have`, saved under `timesnap-unlocks`. kit() is the loadout you may really use, so never read set.main for a match. bank() hands out what you keep, once a match.
@@ -71,7 +74,7 @@ TIPS in sim.js says where each barrel ends. It has to match the model in weapons
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
     node tools/stamp.js                    # not a test: writes the file marks, always before publishing
-    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome or the storm, slow bubbles shrink away, crate loot stays and bots aren't greedy. Add a zone's name to check only that one
+    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome or the storm, slow bubbles shrink away, crate loot stays and bots aren't greedy, every gun attachment does its job on every gun it fits. Add a zone's name to check only that one
     node checknet.js                       # online matches over a pretend bad connection: everybody must see the same match
     pip install playwright opencv-python && playwright install chromium
     python3 shot.py title menu             # pictures, saved as s_*.png
