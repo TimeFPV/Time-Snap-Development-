@@ -68,7 +68,8 @@
     }
     done() { this.plan(); this.split(); this.fill(); // then a quick look-up of the boxes near a spot
       const X0 = this.limit.x0 - 10, Z0 = this.limit.z0 - 10, NX = Math.ceil((this.limit.x1 - X0 + 10) / 2), NZ = Math.ceil((this.limit.z1 - Z0 + 10) / 2), bin = Array.from({ length: NX * NZ }, () => []);
-      for (const b of this.solids) for (let i = Math.max(0, Math.floor((b.x0 - 1 - X0) / 2)); i <= Math.min(NX - 1, (b.x1 + 1 - X0) / 2); i++) for (let j = Math.max(0, Math.floor((b.z0 - 1 - Z0) / 2)); j <= Math.min(NZ - 1, (b.z1 + 1 - Z0) / 2); j++) bin[j * NX + i].push(b);
+      const over = (b, f) => { for (let i = Math.max(0, Math.floor((b.x0 - 1 - X0) / 2)); i <= Math.min(NX - 1, (b.x1 + 1 - X0) / 2); i++) for (let j = Math.max(0, Math.floor((b.z0 - 1 - Z0) / 2)); j <= Math.min(NZ - 1, (b.z1 + 1 - Z0) / 2); j++) f(bin[j * NX + i]); };
+      for (const b of this.solids) over(b, l => l.push(b)); this.put = b => over(b, l => l.push(b)); this.pull = b => over(b, l => { const i = l.indexOf(b); if (i >= 0) l.splice(i, 1); }); // put and pull: something solid that comes and goes during a match
       const NONE = []; this.near = (x, z) => bin[Math.floor((z - Z0) / 2) * NX + Math.floor((x - X0) / 2)] || NONE; return this; }
   }
   const barriers = (z, list) => list.forEach(([x, y, w, d, lift = 0]) => z.at(x, y, w, d, 1.1, 'stone', 'barrier', lift)), crates = (z, list) => list.forEach(([x, y, s, h, lift = 0]) => z.at(x, y, s, s, h, 'crate', 'crate', lift)), stalls = (z, list) => list.forEach(([x, y, w, d]) => z.at(x, y, w, d, 1.1, 'teal', 'stall'));
