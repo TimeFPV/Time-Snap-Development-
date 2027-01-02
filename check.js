@@ -1,5 +1,5 @@
 // Quick checks of the rules, no browser needed: node check.js, or node check.js city for one place
-// 1. Nobody ends up stuck inside something solid. 2. Nothing from the past leaves a snap dome. 3. Nothing from the past leaves the storm of battle royale, and every match ends.
+// 1. Nobody ends up stuck inside something solid. 2. Nothing from the past leaves a snap dome. 3. Nothing from the past leaves the storm of battle royale, and every match ends. 4. Things out of crates stay until somebody takes them, and bots leave crates they don't need.
 const S = require('./site/sim.js'), R = (a, b) => a + Math.random() * (b - a), zones = process.argv[2] ? process.argv[2].split(',') : ['neon', 'garage', 'mall', 'rust', 'plaza', 'city']; let fail = 0;
 for (const zone of zones) {
   const s = new S.Sim({ zone, tune: { mode: 'ffa' } }), m = s.robots[0], I = s.input; s.robots.forEach((r, i) => { if (i) { r.alive = false; r.deadT = 1e9; } }); let steps = 0, inside = 0, stuck = 0;
@@ -16,12 +16,14 @@ let drawn = 0, out = 0; for (const zone of zones) {
 }
 if (out || !drawn) fail++; console.log('snap domes:', out ? `${out} OLD SHOTS GOT OUT` : 'ok', `(${drawn} positions checked)`);
 if (zones.includes('city')) { // 3. Battle royale: old shots stay inside the storm, it covers every spot in the end, and somebody always wins
-  let past = [], seen = 0, loose = 0, bad = 0, later = 0; for (const squad of [1, 3, 4]) {
-    const s = new S.Sim({ human: false, zone: 'city', count: 24, past, tune: { mode: 'royale', squad } }), W = s.storm; let last = null;
-    while (!s.over && s.time < 600) { s.step(1 / 60); for (const e of s.drain()) { if (e.type === 'end') last = e; if (e.type === 'die' && e.ago) later++; } for (const b of W.echo) if (b.d > (b.in || 0)) { const d = Math.min(b.d, b.len), q = b.s; seen++; if (W.when(q.x + q.dx * d, q.z + q.dz * d) > s.time + .1) loose++; } }
+  let lost = 0, greedy = 0, boxes = 0, emptied = 0, past = [], seen = 0, loose = 0, bad = 0, later = 0; for (const squad of [1, 3, 4]) {
+    const s = new S.Sim({ human: false, zone: 'city', count: 24, past, tune: { mode: 'royale', squad } }), W = s.storm; let last = null, lay = []; const taken = new Set(), { take, unlock } = s;
+    s.take = function (r, p) { taken.add(p); if (!r.human && p.box && !(p.gun ? !r.main : p.kit && !r.kits)) greedy++; return take.call(this, r, p); }; s.unlock = function (r, c) { if (!r.human && r.main && (r.kits || r.opened >= this.T.botCrates)) greedy++; return unlock.call(this, r, c); };
+    while (!s.over && s.time < 600) { s.step(1 / 60); const now = new Set(s.items); for (const p of lay) if (!now.has(p)) { if (!taken.has(p)) lost++; if (p.box) emptied++; } for (const p of s.items) if (p.box && !p.seen) { p.seen = 1; boxes++; } lay = s.items; for (const e of s.drain()) { if (e.type === 'end') last = e; if (e.type === 'die' && e.ago) later++; } for (const b of W.echo) if (b.d > (b.in || 0)) { const d = Math.min(b.d, b.len), q = b.s; seen++; if (W.when(q.x + q.dx * d, q.z + q.dz * d) > s.time + .1) loose++; } }
     if (!last || !(last.winner || last.team >= 0) || S.nodes.some(n => n.ok && !(W.when(n.x, n.z) < W.full + 1))) bad++; past = [JSON.parse(JSON.stringify(W.memoir(S.GUNS))), ...past];
   }
   if (loose || bad || !seen) fail++; console.log('storm:', loose ? `${loose} OLD SHOTS GOT OUT` : bad ? 'A MATCH NEVER ENDED' : 'ok', `(${seen} positions checked, ${later} robots lost to ghosts of earlier matches)`);
+  if (lost || greedy || !boxes) fail++; console.log('crates:', lost ? `${lost} THINGS VANISHED` : greedy ? `BOTS TOOK TOO MUCH ${greedy} times` : boxes ? 'ok' : 'NOTHING CAME OUT', `(${boxes} things came out, ${boxes - emptied} still there at the end)`);
 }
-try { require('child_process').execFileSync(process.execPath, [`${__dirname}/tools/stamp.js`, 'check'], { stdio: 'inherit' }); } catch (e) { fail++; } // 4. every file is asked for by its newest mark
+try { require('child_process').execFileSync(process.execPath, [`${__dirname}/tools/stamp.js`, 'check'], { stdio: 'inherit' }); } catch (e) { fail++; } // 5. every file is asked for by its newest mark
 process.exit(fail ? 1 : 0);

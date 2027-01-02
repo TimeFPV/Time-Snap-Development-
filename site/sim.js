@@ -14,8 +14,8 @@
     stormWait: 40, stormSwell: 18, stormWarn: 14, stormFill: 34, stormEye: 24, stormSlow: 1, stormFast: .3, stormFind: 9,
     rewind: 1.6, liveK: 1, botK: .42, // new bullets from bots hurt less, for now
     echoSpeed: 52, kindness: .13, walk: 6.2, run: 9.2, crouch: 3.1, slide: 11.5, slideTime: .85, bot: 5.3,
-    // loot in battle royale. crates: how many with 24 robots, and with fewer. kitWait: seconds between two health kits
-    crates: 70, cratesFew: 40, kits: 3, kitWait: 1.5, crateSize: .22, // crateSize is how wide a crate is for your feet
+    // loot in battle royale. crates: how many with 24 robots, and with fewer. botCrates: a bot that has a gun but no health kit opens another crate only if it has opened fewer than this. kitWait: seconds between two health kits
+    crates: 70, cratesFew: 40, botCrates: 2, kits: 3, kitWait: 1.5, crateSize: .22, // crateSize is how wide a crate is for your feet
     packHeal: 40, packWait: 18, mendWait: 5, mend: 7,
     // kindness: how many metres wider a robot is for a player's new bullets, so a shot that looks right counts
     grip: { go: 80, turn: 115, stop: 90, air: 30, drift: 9 }, // how hard feet bite, in metres per second per second: higher is snappier, lower is slidier. air and drift are for steering, or not, in mid-air
@@ -209,7 +209,9 @@
       return p.crate ? !p.open : p.gun ? p.gun !== r.main && p.gun !== r.main2 && p.gun !== r.side : p.armor ? r.armor < 100 : p.kit ? r.kits < this.T.kits : true;
     }
     fancies(r, p) { // and would a bot bother? Whatever a teammate who is a player just spilled is theirs first
-      if (p.crate) return !p.open; if (p.for !== undefined && p.for !== r.id && this.time < p.until && r.team >= 0 && this.robots[p.for].team === r.team) return false;
+      if (p.crate) return !p.open && (!r.main || (!r.kits && r.opened < this.T.botCrates)); // bots leave most crates for the players: they look until they have a gun, and for a kit only while they have opened few
+      if (p.box && !(p.gun ? !r.main : p.kit && !r.kits)) return false; // and out of a crate they take only a first gun and a first kit. The rest stays there
+      if (p.for !== undefined && p.for !== r.id && this.time < p.until && r.team >= 0 && this.robots[p.for].team === r.team) return false;
       if (p.gear) return !r.gear; if (p.armor) return r.armor < (this.storm ? 80 : 60); if (p.power) return !r.pow && p.power !== 'jet' && p.power !== 'sight'; if (!this.storm) return false;
       return p.kit ? r.kits < this.T.kits : !!p.gun && this.wants(r, p) && WORTH[p.gun] > (r[this.place(r, p.gun)] ? WORTH[r[this.place(r, p.gun)]] : 0);
     }
@@ -217,7 +219,7 @@
       let best = null; const c = Math.cos(r.yaw), s = Math.sin(r.yaw), look = list => { for (const p of list) { if (p.wait > 0 || Math.abs(r.y - p.y) >= 1.3 || !this.wants(r, p)) continue; const x = p.x - r.x, z = p.z - r.z, l = Math.hypot(x, z); if (l >= 1.8) continue; const d = this.storm ? l - (-s * x - c * z) / (l || 1) * .5 : l; if (d < near) { near = d; best = p; } } }; look(this.items); look(this.crates); return best;
     }
     unlock(r, c) { // open a crate: everything in it lands around the front
-      if (c.open) return; c.open = true; this.events.push({ type: 'crate', who: r, c: this.crates.indexOf(c) }); this.spill(r, c, loot(), c.yaw, .95);
+      if (c.open) return; c.open = true; r.opened++; this.events.push({ type: 'crate', who: r, c: this.crates.indexOf(c) }); this.spill(r, c, loot().map(q => ({ ...q, box: 1 })), c.yaw, .95); // box: came out of a crate. It stays until somebody takes it
     }
     spill(r, at, list, yaw, out) { // lay things on the floor side by side, never inside a wall
       const fan = Math.min(.85, 5.5 / list.length); list.forEach((q, i) => { let a = yaw + (i - (list.length - 1) / 2) * fan, x = at.x, z = at.z, y = at.y; for (let t = 0; t < 12; t++) { const b = a + (t % 2 ? -1 : 1) * Math.ceil(t / 2) * .5, X = at.x + Math.sin(b) * out, Z_ = at.z + Math.cos(b) * out, f = floorAt(X, Z_, at.y); if (Math.abs(f - at.y) < .5 && fits(X, f, Z_, .2)) { x = X; z = Z_; y = f; break; } } this.items.push({ ...q, x, y, z, wait: 0, loose: 1, for: r?.human ? r.id : undefined, until: this.time + 12 }); });
@@ -227,7 +229,7 @@
     }
     patch(r) { if (!r.alive || !r.kits || r.hp >= 100 || r.kitT > this.time) return false; r.kits--; r.kitT = this.time + this.T.kitWait; r.hp = Math.min(100, r.hp + this.T.packHeal); this.events.push({ type: 'pack', who: r }); return true; }
     fresh(r, main, side, gear) { // a robot straight out of the box
-      Object.assign(r, { vx: 0, vy: 0, vz: 0, yaw: Math.atan2(r.x - (L.x0 + L.x1) / 2, r.z), pitch: 0, ground: true, air: 0, wantJump: 0, jumped: false, cr: 0, slideT: 0, slideWait: 0, hp: 100, armor: this.storm ? 0 : this.T.armor, main2: '', kits: 0, kitT: 0, alive: true, out: false, gateT: 0, reloadT: 0, cool: 0, swing: 0, bloom: 0, spun: 0, left: 0, main: main ?? r.main ?? 'rifle', side: side || r.side || 'pistol', slot: 0, hist: [], histT: 0, pow: null, onLadder: null, bomb: 0 });
+      Object.assign(r, { vx: 0, vy: 0, vz: 0, yaw: Math.atan2(r.x - (L.x0 + L.x1) / 2, r.z), pitch: 0, ground: true, air: 0, wantJump: 0, jumped: false, cr: 0, slideT: 0, slideWait: 0, hp: 100, armor: this.storm ? 0 : this.T.armor, main2: '', kits: 0, opened: 0, kitT: 0, alive: true, out: false, gateT: 0, reloadT: 0, cool: 0, swing: 0, bloom: 0, spun: 0, left: 0, main: main ?? r.main ?? 'rifle', side: side || r.side || 'pistol', slot: 0, hist: [], histT: 0, pow: null, onLadder: null, bomb: 0 });
       r.mag = {}; for (const k in GUNS) r.mag[k] = GUNS[k].mag; r.gun = r.main || r.side; r.slot = this.belt(r).indexOf(r.gun); r.gear ||= null; if (gear) r.gear = { id: gear, n: GEAR[gear].uses };
       Object.assign(r.ai, { path: [], k: 0, target: null, think: rnd(0, .3), burst: 0, rest: rnd(.2, 1), ex: 0, ey: 0, side: 1, sideT: 0, dodge: 0, lx: r.x, lz: r.z, stuck: 0, duck: 0, tool: rnd(5, 14) * this.T.botTool });
     }
@@ -293,7 +295,7 @@
         if (p.ttl && (p.ttl -= dt) <= 0) { p.gone = true; continue; } if (p.wait > 0) { p.wait -= dt; continue; }
         for (const r of this.robots) if (!r.human && r.alive && far(r, p) < 1.2 && this.fancies(r, p)) { this.take(r, p); break; }
       }
-      for (const c of this.crates) if (!c.open) for (const r of this.robots) if (!r.human && r.alive && far(r, c) < 1.6) { this.unlock(r, c); break; }
+      for (const c of this.crates) if (!c.open) for (const r of this.robots) if (!r.human && r.alive && far(r, c) < 1.6 && this.fancies(r, c)) { this.unlock(r, c); break; }
       if (me?.alive) me.offer = this.closest(me);
       if (this.input.act && me?.offer) { this.take(me, me.offer); me.offer = null; } this.input.act = false; if (this.items.some(p => p.gone)) this.items = this.items.filter(p => !p.gone);
     }
@@ -568,7 +570,7 @@
           const late = this.storm.when(r.x, r.z) - this.time; if (late > 20) a.flee = a.flee && a.k < a.path.length; else if (!a.flee || a.k >= a.path.length) a.flee = this.flee(r); }
         else a.flee = false;
         if (a.k >= a.path.length && a.dodge <= 0) {
-          a.leaving = false; const byD = (p, q) => Math.hypot(p.x - r.x, p.z - r.z) - Math.hypot(q.x - r.x, q.z - r.z), packs = this.packs.filter(p => p.wait <= 0), kit = this.items.filter(p => p.wait <= 0 && ((p.armor && r.armor < 40) || (p.gear && !r.gear) || (p.power && !r.pow && p.power !== 'jet' && p.power !== 'sight')) && Math.hypot(p.x - r.x, p.z - r.z) < 22);
+          a.leaving = false; const byD = (p, q) => Math.hypot(p.x - r.x, p.z - r.z) - Math.hypot(q.x - r.x, q.z - r.z), packs = this.packs.filter(p => p.wait <= 0), kit = this.items.filter(p => p.wait <= 0 && ((p.armor && r.armor < 40) || (p.gear && !r.gear) || (p.power && !r.pow && p.power !== 'jet' && p.power !== 'sight')) && Math.hypot(p.x - r.x, p.z - r.z) < 22 && this.fancies(r, p));
           if (r.hp < 50 && packs.length) { packs.sort(byD); this.goTo(r, packs[0].x, packs[0].z, packs[0].y); }
           else if (!best && !leave && this.storm && this.forage(r)) {}
           else if (!best && !leave && this.storm && r.team >= 0 && this.regroup(r)) {}
