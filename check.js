@@ -15,6 +15,11 @@ let drawn = 0, out = 0; for (const zone of zones) {
     const far = (u, x, y, z) => { drawn++; if (Math.hypot(x - u.x, y - u.y, z - u.z) > u.r + 1e-6) out++; }; for (const u of s.bursts) for (const b of u.echo) if (b.d > b.in) { const d = Math.min(b.d, b.len), q = b.s; far(u, q.x + q.dx * d, q.y + q.dy * d, q.z + q.dz * d); } for (const g of s.thrown) if (g.dome) far(g.dome, g.x, g.y, g.z); }
 }
 if (out || !drawn) fail++; console.log('snap domes:', out ? `${out} OLD SHOTS GOT OUT` : 'ok', `(${drawn} positions checked)`);
+{ // A slow bubble shrinks all the way to nothing, and on the ground your feet are the last thing it holds
+  const s = new S.Sim({ zone: zones[0], tune: { mode: 'ffa' } }), m = s.robots[0], T = s.T; s.robots.forEach((r, i) => { if (i) { r.alive = false; r.deadT = 1e9; } }); let bad = '', last = 1e9, feet = 0, t = 0; const b = s.bubble(m.x, m.y, m.z, 0, m), up = s.bubble(m.x, m.y + 9, m.z, 1, m), base = up.y;
+  while (s.bubbles.length && t < 9) { s.next = 99; s.step(1 / 60); t += 1 / 60; if (b.r > last + 1e-9) bad = 'it grew'; last = b.r; if (Math.abs(up.y - base) > 1e-9) bad = 'the one in the air moved'; if (b.r > 0 && !s.caught(m)) bad = 'let go too soon'; if (b.r > 0 && b.r < .6 && !s.slowAt(m.x, m.y + .9, m.z) && m.slow) feet++; }
+  if (Math.abs(t - T.slowTime) > .1 || last > .02 || !feet || s.caught(m)) bad ||= `lasted ${t.toFixed(1)} s, last size ${last.toFixed(2)}`; if (bad) fail++; console.log('slow bubble:', bad || `ok (${feet} steps with only the feet inside)`);
+}
 if (zones.includes('city')) { // 3. Battle royale: old shots stay inside the storm, it covers every spot in the end, and somebody always wins
   let lost = 0, greedy = 0, boxes = 0, emptied = 0, past = [], seen = 0, loose = 0, bad = 0, later = 0; for (const squad of [1, 3, 4]) {
     const s = new S.Sim({ human: false, zone: 'city', count: 24, past, tune: { mode: 'royale', squad } }), W = s.storm; let last = null, lay = []; const taken = new Set(), { take, unlock } = s;

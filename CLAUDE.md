@@ -43,6 +43,7 @@ Opening index.html straight from the disk won't work: the browser blocks the fac
 | look.js | The switchable graphics: Low/Medium/High presets, robots drawn in merged batches, contact shadows, lamp glow, frame rate label |
 | fx.js | Debris physics: rubble, shell casings, magazines, robot parts, smoke, bullet holes |
 | stormview.js | How the storm looks: the paper wall at its edge and the small map. The black-and-white inside is part of the page shader in art.js |
+| pad.js | Game controllers: reading sticks and buttons, their names on screen, moving the highlight through the menus. What a button does in a match is padStep() and padTurn() in game.js |
 | game.js | Camera, sound, controls, title screen, menus, HUD |
 
 sim.js reports everything through events, and game.js reacts to them in handle(). Keep rules out of game.js and drawing out of sim.js: that split is what will make multiplayer or an engine port possible. Balance numbers are at the top of sim.js (T, GUNS, GEAR, POWER).
@@ -60,6 +61,8 @@ The whole city is city() in map.js. bring() moves each zone in as it is, so a ch
 Battle royale (mode `royale`) only runs in the city, alone with bots or online with friends. `areas` in city() names what the storm takes one at a time, and the storm numbers in T set its timing. Only old bullets stop at the storm's edge; new ones and robots pass. Teammates' ghosts hurt you in this mode only. The last four matches are kept in the browser under `timesnap-past`.
 Crates are `sim.crates`, only in battle royale; what they hold is LOOT and RARE in sim.js, and only the host rolls it, when a crate opens. `belt(r)` is what the number keys pick: main, main2, side, knife in battle royale, and no main2 elsewhere. `r.main` can be '' (nothing unlocked, or nothing found yet). wants() says what a player can pick up, fancies() what a bot would. What comes out of a crate carries `box`: it never despawns, and bots take only a first gun and a first health kit from it. They open crates until they have a gun, plus one more at most if they have no kit (`botCrates` in T), so players find loot.
 Body attachments are MODS in sim.js (times, reach, recharge), `r.mod` is the one worn and `r.modT` how long until it is ready. useMod() starts one, anchor() and reel() are the grapple, foresee() lists the old bullets Ghost sight shows, flex() is how bots use theirs (never the grapple). Each player's own computer moves its own robot, so dash and grapple run there. Their shapes are MODEL in art.js, put on by fit().
+The slow bubble shrinks over its last seconds (slowTime, slowFull and slowSize in T, swell() in sim.js) and sinks to the floor as it does; caught() slows a robot when any part of it is inside.
+`PAD.on` means the controller was touched last, so the screen names its buttons (keyFor()). A new control needs a key, a controller button and a line in both lists on the Controls tab.
 Unlocks live in game.js: `have`, saved under `timesnap-unlocks`. kit() is the loadout you may really use, so never read set.main for a match. bank() hands out what you keep, once a match.
 ray() and trace() in sim.js walk over a grid of squares. Every solid has to be in the zone before done() runs, or bullets miss it.
 
@@ -68,7 +71,7 @@ TIPS in sim.js says where each barrel ends. It has to match the model in weapons
 ## Test it
     node tune.js '{}' 4                    # bot matches in every zone and mode, prints balance numbers
     node tools/stamp.js                    # not a test: writes the file marks, always before publishing
-    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome or the storm, crate loot stays and bots aren't greedy. Add a zone's name to check only that one
+    node check.js                          # nobody gets stuck in walls, nothing old leaves a snap dome or the storm, slow bubbles shrink away, crate loot stays and bots aren't greedy. Add a zone's name to check only that one
     node checknet.js                       # online matches over a pretend bad connection: everybody must see the same match
     pip install playwright opencv-python && playwright install chromium
     python3 shot.py title menu             # pictures, saved as s_*.png

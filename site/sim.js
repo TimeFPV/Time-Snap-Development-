@@ -20,6 +20,7 @@
     // kindness: how many metres wider a robot is for a player's new bullets, so a shot that looks right counts
     grip: { go: 80, turn: 115, stop: 90, air: 30, drift: 9 }, // how hard feet bite, in metres per second per second: higher is snappier, lower is slidier. air and drift are for steering, or not, in mid-air
     gateHold: 3, gateLinger: 2, gateSize: 2.2, gateOpen: 10,
+    slowTime: 7, slowFull: 1.5, slowSize: 5, // the slow bubble: seconds it lasts, seconds of that at full size before it shrinks, and how many metres from its middle to its edge
     teamGoal: 30, ffaGoal: 15, teamTime: 240, respawn: 4, armor: 50,
     botError: .2, botDodge: .85, botStrafe: .68, botSight: 28, botTool: 1, botRest: 2.6
   };
@@ -254,6 +255,12 @@
       this.gate = { ...g, open: false, shut: 0, name: (g.y > 5 ? 'on the roof' : g.y > 2 ? 'upstairs' : 'at street level') + (Z.where ? `, ${Z.where(g.x, g.z)}` : '') }; this.events.push({ type: 'gate', gate: this.gate });
     }
     windowFor(n) { const m = this.T.memory; return m === 'all' ? Infinity : m === 'grow' ? (n === 0 ? 30 : n === 1 ? 60 : Infinity) : m; }
+    // a slow bubble keeps its size for a moment, then shrinks to nothing. On the ground it sinks as it shrinks, so the last of it is at your feet
+    bubble(x, y, z, air, who) { const b = { x, y, z, base: y, r: 0, t: 0, age: 0, air, who }; b.t = this.T.slowTime; this.swell(b); this.bubbles.push(b); return b; }
+    swell(b) { const { slowTime: L, slowFull: F, slowSize: R } = this.T, k = clamp(b.t / (L - F), 0, 1); b.r = R * k; b.y = b.base + (b.air ? 1 : k); }
+    caught(r) { // is any part of this robot inside one? From the soles to the top of the head
+      const h = height(r); for (const b of this.bubbles) if (Math.max(0, Math.hypot(r.x - b.x, r.z - b.z) - .3) ** 2 + (clamp(b.y, r.y, r.y + h) - b.y) ** 2 < b.r * b.r) return true; return false;
+    }
     slowAt(x, y, z) { for (const b of this.bubbles) if ((x - b.x) ** 2 + (y - b.y) ** 2 + (z - b.z) ** 2 < b.r * b.r) return true; return false; }
 
     step(dt) {
@@ -270,7 +277,7 @@
     }
     haunt(dt) { this.storm.haunt(dt, this.robots, [this.robots[this.watch] || this.me, ...(this.net?.eyes || [])].filter(Boolean), this.T.echoSpeed); }
     upkeep(r, dt) { // what goes on inside every robot, whoever is driving
-        const slow = r.slow = this.slowAt(r.x, r.y + .9, r.z), d = slow ? dt * .4 : dt; // robots in a slow bubble live at 40% speed
+        const slow = r.slow = this.caught(r), d = slow ? dt * .4 : dt; // robots in a slow bubble live at 40% speed
         if (r.hp < 100 && this.time - r.hurtT > this.T.mendWait) r.hp = Math.min(100, r.hp + this.T.mend * dt);
         r.cool -= d; r.bloom = Math.max(0, r.bloom - d * 3); r.swing = Math.max(0, r.swing - d * 3.2); r.modT = Math.max(0, r.modT - d); r.ghostT = r.mod === 'ghost' ? Math.max(0, r.ghostT - dt) : 0; if (r.pow && (r.pow.t -= dt) <= 0) { this.events.push({ type: 'powerOff', who: r, power: r.pow.id }); r.pow = null; }
         if (r.reloadT > 0 && (r.reloadT -= d) <= 0) r.mag[r.gun] = GUNS[r.gun].mag;
@@ -503,9 +510,9 @@
         this.roll(g, this.bubbles.length && this.slowAt(g.x, g.y, g.z) ? dt * .1 : dt); if (g.dome && !this.holds(g.dome, g.x, g.y, g.z)) { this.events.push({ type: 'rim', x: g.x, y: g.y, z: g.z }); return false; }
         const near = this.robots.some(o => o.alive && (g.old ? true : this.foes(g.who, o)) && g.t > .12 && Math.hypot(o.x - g.x, o.y + .9 - g.y, o.z - g.z) < 1);
         if (!(near || (g.hit && g.t - g.hit > (g.kind === 'bomb' ? .75 : .35)) || g.t > 2.6)) return true;
-        if (g.kind === 'bomb') { const w = GUNS[g.s.gun]; this.explode(g.x, g.y + .15, g.z, w.boom, w.blast * (g.who.human ? 1 : .55), g.s, !!g.old, g.owner, g.dome); } else if (g.kind === 'grenade') this.localSnap(g.x, g.y + .6, g.z, 9, g.who); else { this.bubbles.push({ x: g.x, y: g.y + 1, z: g.z, r: 5, t: 7, who: g.who }); this.events.push({ type: 'bubble', x: g.x, y: g.y, z: g.z }); } return false;
+        if (g.kind === 'bomb') { const w = GUNS[g.s.gun]; this.explode(g.x, g.y + .15, g.z, w.boom, w.blast * (g.who.human ? 1 : .55), g.s, !!g.old, g.owner, g.dome); } else if (g.kind === 'grenade') this.localSnap(g.x, g.y + .6, g.z, 9, g.who); else { const f = floorAt(g.x, g.z, g.y), air = g.y - f > 1.6 ? 1 : 0, y = air ? g.y : f; this.bubble(g.x, y, g.z, air, g.who); this.events.push({ type: 'bubble', x: g.x, y, z: g.z, air }); } return false;
       });
-      this.bubbles = this.bubbles.filter(b => (b.t -= dt) > 0);
+      this.bubbles = this.bubbles.filter(b => { b.age += dt; b.t -= dt; this.swell(b); return b.t > 0; });
       this.decoys = this.decoys.filter(d => { d.t += dt; const i = Math.floor(d.t * 10), h = d.h[i], n = d.h[i + 1]; if (!n) { d.alive = false; this.events.push({ type: 'fade', x: d.x, y: d.y, z: d.z }); return false; } const f = d.t * 10 - i; d.x = h[0] + (n[0] - h[0]) * f; d.y = h[1] + (n[1] - h[1]) * f; d.z = h[2] + (n[2] - h[2]) * f; if (Math.hypot(n[0] - h[0], n[2] - h[2]) > 2) { d.x = n[0]; d.y = n[1]; d.z = n[2]; } d.yaw = h[3] + wrap(n[3] - h[3]) * f; d.pitch = h[4]; d.cr = h[5]; d.vx = h[6]; d.vz = h[7]; return true; });
       this.eraOn = this.eraOn.filter(e => { if ((e.t -= dt) > 0) return true; e.b.y1 = e.b.ruin; this.events.push({ type: 'crumble', b: e.b }); return false; });
     }

@@ -3,7 +3,7 @@
 // node tools/stamp.js writes the marks. node tools/stamp.js check only says whether they're right.
 const fs = require('fs'), path = require('path'), site = path.join(__dirname, '../site'), only = process.argv[2] === 'check';
 const mark = text => require('crypto').createHash('sha1').update(text).digest('hex').slice(0, 8), fresh = {}; let old = 0;
-const LOADS = [['art.js', 'faceparts.png'], ['game.js', 'faces.png'], ['net.js', 'peerjs.min.js'], ['index.html', 'faces.png', ...['map', 'storm', 'sim', 'net', 'weapons', 'art', 'look', 'fx', 'stormview', 'game'].map(n => `${n}.js`)]]; // the page last, because its marks depend on the others
+const LOADS = [['art.js', 'faceparts.png'], ['game.js', 'faces.png'], ['net.js', 'peerjs.min.js'], ['index.html', 'faces.png', ...['map', 'storm', 'sim', 'net', 'weapons', 'art', 'look', 'fx', 'stormview', 'pad', 'game'].map(n => `${n}.js`)]]; // the page last, because its marks depend on the others
 for (const [file, ...uses] of LOADS) {
   const full = path.join(site, file), was = fs.readFileSync(full, 'utf8'); let now = was;
   for (const u of uses) {
